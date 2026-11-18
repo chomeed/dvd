@@ -73,7 +73,7 @@ class FlowNoisePrior:
         x = integrate(self.policy.noise_predictor, noise.to(self.device, self.dtype), grid,
                       cond.to(self.device, self.dtype))
         actions = self.prior.postprocessor(x[:, self.executed])
-        return actions.to(self.device, dtype=torch.float32).clamp(-1.0, 1.0)
+        return self.prior.clip(actions.to(self.device, dtype=torch.float32))
 
     def chunk_with_grad(self, cond: torch.Tensor, noise: torch.Tensor,
                         checkpoint_steps: bool = False) -> torch.Tensor:
@@ -95,7 +95,7 @@ class FlowNoisePrior:
                 velocity = self._velocity(x, t_batch, cond)
             x = x + dt * velocity
         actions = self.prior.postprocessor(x[:, self.executed])
-        return actions.to(self.device, dtype=torch.float32).clamp(-1.0, 1.0)
+        return self.prior.clip(actions.to(self.device, dtype=torch.float32))
 
     def _velocity(self, x, t, cond):
         return self.policy.noise_predictor(x, t, conditioning_vec=cond)

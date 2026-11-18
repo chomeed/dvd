@@ -153,7 +153,7 @@ def main():
 
     init_meta, init_sd = {}, None
     if args.init:
-        m = re.search(r"mimicgen_(.+?)_224x224_dinowm", str(args.init))
+        m = re.search(r"(?:^|/)(?:mimicgen_)?([^/]+?)_224x224_dinowm", str(args.init))
         assert m is None or m.group(1) == task, f"--init {args.init} is not this task's WM (WS_TASK={task!r})"
         outs = [deliverable_path(t) for t in [tag] + [snap_tag(k) for k in snaps]] + [resume_p]
         assert Path(args.init).resolve() not in {p.resolve() for p in outs}, f"--init {args.init} is one of this run's outputs"
@@ -176,13 +176,13 @@ def main():
     M = C.load_meta()
     Wt, Wv = C.windows(M, "train"), C.windows(M, "heldout")
     assert not set(np.unique(Wt["uid"])) & set(np.unique(Wv["uid"]))
-    ST = M["state"][:, :9].astype(np.float32)
+    ST = M["state"][:, :C.STATE_DIM].astype(np.float32)
     scale = np.maximum((ST[Wt["nxt"]] - ST[Wt["cur"]]).std(0), 1e-4).astype(np.float32)
     rd = C.FrameReader()
     bb = C.Backbone(BB, dev)
     s = bb.spec
     torch.manual_seed(SEED)
-    wm = DinoDynamics(bb.model, None, 2, 7, 9, history=H_CTX, depth=depth, heads=heads, mlp_dim=mlp,
+    wm = DinoDynamics(bb.model, None, C.N_VIEWS, C.ACT_DIM, C.STATE_DIM, history=H_CTX, depth=depth, heads=heads, mlp_dim=mlp,
                       dino_size=s["px"], image_size=224, state_head=True, action_encoder=args.act).to(dev)
     assert wm.has_state_head and wm.n_patches == bb.n_patches and wm.dim == bb.dim
     if not args.init:
@@ -214,18 +214,18 @@ def main():
 
     rng = np.random.default_rng(args.seed)
     IDX = rng.integers(0, len(Wt["cur"]), size=(args.steps, B))
-    U = rng.random((args.steps, B, 2, 2), dtype=np.float32)
+    U = rng.random((args.steps, B, C.N_VIEWS, 2), dtype=np.float32)
 
     def produce(step):
         j = IDX[step]
         rows = np.stack([Wt["prev"][j], Wt["cur"][j], Wt["nxt"][j]], 1)
-        return dict(frames=rd.read(rows.reshape(-1)).reshape(B, H_CTX + 1, 2, 224, 224, 3),
+        return dict(frames=rd.read(rows.reshape(-1)).reshape(B, H_CTX + 1, *C.SHAPE1),
                     state=ST[Wt["cur"][j]], nstate=ST[Wt["nxt"][j]], action=C.chunk(M, Wt["cur"][j]),
                     off=C.frac_to_off(U[step], bb.pad))
 
     vj = np.sort(np.random.default_rng(12345).choice(len(Wv["cur"]), VAL_N, replace=False))
     vcur = Wv["cur"][vj]
-    VU = np.random.default_rng(777).random((VAL_N, 2, 2), dtype=np.float32)
+    VU = np.random.default_rng(777).random((VAL_N, C.N_VIEWS, 2), dtype=np.float32)
     v_state = torch.as_tensor(ST[vcur], device=dev)
     v_nstate = torch.as_tensor(ST[Wv["nxt"][vj]], device=dev)
     v_act = torch.as_tensor(C.chunk(M, vcur), device=dev)
@@ -234,7 +234,7 @@ def main():
     for s0 in range(0, VAL_N, 64):
         jj = vj[s0:s0 + 64]
         rows = np.stack([Wv["prev"][jj], Wv["cur"][jj], Wv["nxt"][jj]], 1)
-        fr = torch.as_tensor(rd.read(rows.reshape(-1)).reshape(len(jj), H_CTX + 1, 2, 224, 224, 3), device=dev)
+        fr = torch.as_tensor(rd.read(rows.reshape(-1)).reshape(len(jj), H_CTX + 1, *C.SHAPE1), device=dev)
         off = torch.as_tensor(C.frac_to_off(VU[s0:s0 + 64], bb.pad), device=dev)[:, None].expand(-1, H_CTX + 1, -1, -1)
         VZ["clean"].append(C.encode_u8(bb, fr, None).half())
         VZ["shift"].append(C.encode_u8(bb, fr, off).half())
@@ -243,7 +243,7 @@ def main():
 
     def fwd(z_ctx, act, st):
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            p = wm.predict_from_features(z_ctx, act.reshape(len(st), C.H, 7), st)
+            p = wm.predict_from_features(z_ctx, act.reshape(len(st), C.H, C.ACT_DIM), st)
         return p.float(), wm.last_state_delta, wm.last_state_pred
 
     @torch.no_grad()
@@ -265,8 +265,11 @@ def main():
                 tgt_n = (ns - st) / wm.state_delta_scale
                 acc["snum"] += float(((d - tgt_n) ** 2).sum())
                 acc["sden"] += float((tgt_n ** 2).sum())
-                acc["mm"] += float((sp[:, :3] - ns[:, :3]).norm(dim=-1).sum()) * 1000
-                acc["mmc"] += float((st[:, :3] - ns[:, :3]).norm(dim=-1).sum()) * 1000
+                if C.EEF_XYZ:   # RoboTwin's proprio is joints: no eef metric (reported as nan)
+                    acc["mm"] += float((sp[:, :3] - ns[:, :3]).norm(dim=-1).sum()) * 1000
+                    acc["mmc"] += float((st[:, :3] - ns[:, :3]).norm(dim=-1).sum()) * 1000
+                else:
+                    acc["mm"] = acc["mmc"] = float("nan")
                 pred_sh, d_sh, _ = fwd(z[:, :H_CTX], v_act_shuf[sl], st)
                 acc["shnum"] += float(F.mse_loss(pred_sh, tgt, reduction="sum"))
                 acc["sshnum"] += float(((d_sh - tgt_n) ** 2).sum())

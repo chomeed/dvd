@@ -53,6 +53,11 @@ def make_env(task: str, horizon: int | None = None, reward_shaping: bool = False
              insertion: dict | None = None, holder_sigma: float = 0.0,
              fixed_goal: bool = False, fixed_goal_rot: bool = False,
              full_fixed: bool = False, jitter_goal_m: float = 0.0):
+    if TASKS.get(task, {}).get("suite") == "robotwin":   # RoboTwin 2.0: a sim_worker process (robotwin_env.py)
+        if reward_shaping or insertion or holder_sigma or fixed_goal or fixed_goal_rot or full_fixed or jitter_goal_m:
+            raise ValueError(f"{task}: RoboTwin has no dense reward or env variants")
+        from .robotwin_env import RoboTwinGymEnv
+        return RoboTwinGymEnv(task, horizon)
     from lerobot_env_mimicgen.environment import MimicGenGymEnv, normalize_task
 
     spec = normalize_task(task)
@@ -544,6 +549,8 @@ def rollout_chunk(
     observer=None,
     use_env_reward: bool = False,
 ):
+    if hasattr(env, "rollout_chunk") and frames is None and observer is None:   # RoboTwin: one call per chunk
+        return env.rollout_chunk(actions, step_penalty=step_penalty, use_env_reward=use_env_reward)
     reward = 0.0
     success = False
     terminated = False

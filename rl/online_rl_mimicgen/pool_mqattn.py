@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 
 FEATURE_DIM = 384
-N_VIEWS = 2
+from .suite import N_VIEWS  # 2 on MimicGen (suite.py)
 N_PATCHES = 196
 MQATTN_QUERIES = 1
 MQATTN_INIT_SCALE = 0.02

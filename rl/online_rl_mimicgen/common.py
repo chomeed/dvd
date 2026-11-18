@@ -48,6 +48,22 @@ TASKS = {
         "state_dim": 23,
         "horizon": 400,
     },
+
+    # RoboTwin 2.0 (suite.py: DVD_SUITE=robotwin). The env is robotwin_env.RoboTwinGymEnv (a sim_worker process in
+    # RoboTwin's own interpreter); state = the 14 joint positions, actions = absolute joint targets (never clamped);
+    # horizon = RoboTwin's eval step limit. Evaluation seeds: the first expert-feasible seeds from 100000 of
+    # eval_seed_cache (robotwin/eval_ckpt.py's protocol, the prior's own eval); training seeds start at the run seed.
+    "robotwin2_open_laptop": {
+        "suite": "robotwin",
+        "robotwin_task": "open_laptop",
+        "dataset_root": DATA_ROOT / "robotwin2_open_laptop_224x224",
+        "dataset_repo": "chomeed/robotwin2_open_laptop_224x224",
+        "il_output": CKPT_ROOT / "priors/robotwin2_open_laptop_20k",
+        "eval_seed_cache": Path(os.environ.get("ROBOTWIN_EVAL_CACHE", Path(__file__).resolve().parents[3]
+                                               / "outputs/robotwin_eval")) / "open_laptop_demo_clean_expert_check.json",
+        "state_dim": 14,
+        "horizon": 700,
+    },
 }
 
 
@@ -262,12 +278,30 @@ class FrozenPolicyPrior:
         from lerobot.configs import PreTrainedConfig
         from lerobot.policies import make_policy, make_pre_post_processors
         from lerobot.utils.import_utils import register_third_party_plugins
-        from lerobot_env_mimicgen import MimicGenEnvConfig
 
         register_third_party_plugins()
         self.task = task
         self.device = torch.device(device)
-        self.env_cfg = MimicGenEnvConfig(task=task)
+        self.robotwin = TASKS[task].get("suite") == "robotwin"
+        if self.robotwin:
+            # no gym env config: the features come from the demo dataset's metadata, the instruction is the
+            # dataset's single training sentence (as in robotwin/eval_ckpt.py), and the absolute joint targets are
+            # never clamped (MimicGen's actions are deltas in [-1, 1])
+            from lerobot.datasets import LeRobotDatasetMetadata
+            import pandas as pd
+
+            root = Path(TASKS[task]["dataset_root"])
+            self.env_cfg, self.ds_meta = None, LeRobotDatasetMetadata(TASKS[task]["dataset_repo"], root=root)
+            tasks = pd.read_parquet(root / "meta" / "tasks.parquet")
+            names = list(tasks.index) if "task" not in tasks.columns else list(tasks["task"])
+            if len(names) != 1:
+                raise ValueError(f"{root}: {len(names)} tasks in meta/tasks.parquet, expected the one training sentence")
+            self.text, self.action_clip = str(names[0]), None
+        else:
+            from lerobot_env_mimicgen import MimicGenEnvConfig
+
+            self.env_cfg, self.ds_meta = MimicGenEnvConfig(task=task), None
+            self.text, self.action_clip = task, 1.0
         self.cfg = PreTrainedConfig.from_pretrained(checkpoint)
         if self.cfg.type not in PRIOR_POLICY_TYPES:
             raise ValueError(
@@ -277,7 +311,8 @@ class FrozenPolicyPrior:
         self.cfg.device = str(self.device)
         self.cfg.n_action_steps = int(action_steps)
         _set_sampling_steps(self.cfg, int(inference_steps))
-        self.policy = make_policy(cfg=self.cfg, env_cfg=self.env_cfg)
+        self.policy = (make_policy(cfg=self.cfg, ds_meta=self.ds_meta) if self.robotwin
+                       else make_policy(cfg=self.cfg, env_cfg=self.env_cfg))
         self.policy.eval().requires_grad_(False)
 
 
@@ -337,8 +372,12 @@ class FrozenPolicyPrior:
         from lerobot.envs.utils import preprocess_observation
 
         batch = self._narrow(preprocess_observation(observation))
-        batch["task"] = [self.env_cfg.task]
+        batch["task"] = [self.text]
         return self.preprocessor(batch)
+
+    def clip(self, actions: torch.Tensor) -> torch.Tensor:
+        """MimicGen: clamp to [-1, 1] like the env's action space; RoboTwin: absolute joint targets, unchanged."""
+        return actions if self.action_clip is None else actions.clamp(-self.action_clip, self.action_clip)
 
     @torch.inference_mode()
     def action_chunk(self, observation: dict[str, Any], continuation: bool = False):
@@ -352,7 +391,7 @@ class FrozenPolicyPrior:
         if normalized.shape[1] != self.action_steps:
             raise RuntimeError(f"Expected {self.action_steps} prior actions, got {normalized.shape}")
         actions = self.postprocessor(normalized)
-        actions = actions.to(self.device, dtype=torch.float32).clamp(-1.0, 1.0)
+        actions = self.clip(actions.to(self.device, dtype=torch.float32))
         if not continuation:
             return actions
         return actions, self._continuation(plan, normalized)
@@ -410,7 +449,7 @@ class FrozenPolicyPrior:
             raise RuntimeError("prior continuation: the captured plan's slice [n_obs_steps-1, +action_steps) does "
                                "not reproduce the executed chunk -- the policy's slicing is not what this assumes")
         cont = self.postprocessor(full[:, start + a:start + 2 * a].to(normalized.dtype))
-        return cont.to(self.device, dtype=torch.float32).clamp(-1.0, 1.0)
+        return self.clip(cont.to(self.device, dtype=torch.float32))
 
     @torch.inference_mode()
 
@@ -449,7 +488,7 @@ class FrozenPolicyPrior:
         batch = {
             key: value.repeat(samples, *([1] * (value.ndim - 1))) for key, value in batch.items()
         }
-        batch["task"] = [self.env_cfg.task] * samples
+        batch["task"] = [self.text] * samples
         batch = self.preprocessor(batch)
         self.policy.reset()
         with self._plan_capture(continuation) as plan:
@@ -461,7 +500,7 @@ class FrozenPolicyPrior:
                 f"Expected {(samples, self.action_steps)} prior actions, got {normalized.shape}"
             )
         actions = self.postprocessor(normalized)
-        actions = actions.to(self.device, dtype=torch.float32).clamp(-1.0, 1.0)
+        actions = self.clip(actions.to(self.device, dtype=torch.float32))
         if not continuation:
             return actions
         return actions, self._continuation(plan, normalized)

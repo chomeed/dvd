@@ -22,7 +22,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 if [ -f "$ROOT/scripts/env.sh" ]; then source "$ROOT/scripts/env.sh"; fi
 : "${CKPT_ROOT:?source scripts/env.sh first (CKPT_ROOT is not set)}" "${CACHE_ROOT:?CACHE_ROOT is not set}"
-TASK=${TASK:?set TASK=square_d0|square_d1|threading_d0|hammer_cleanup_d1}
+TASK=${TASK:?set TASK=square_d0|square_d1|threading_d0|hammer_cleanup_d1|robotwin2_open_laptop}
 STAGE=${STAGE:?set STAGE=base|cont}
 BASE_EXTRA=()
 case "$TASK" in
@@ -30,6 +30,10 @@ case "$TASK" in
   square_d1)         STEPS=150000 CONT_SEED=0 BASE_EXTRA=(--snapshot-steps 44000,80000) ;;
   threading_d0)      STEPS=168000 CONT_SEED=1 ;;
   hammer_cleanup_d1) STEPS=217000 CONT_SEED=1 ;;
+  robotwin2_*)       # RoboTwin (dinowm/common_ws.py ROBOTWIN): no released recipe; S = the campaign's 113 passes over
+                     # this task's train windows at batch 32, rounded to 1000 (needs the frame cache)
+                     STEPS=$(cd "$ROOT/dinowm" && WS_TASK=$TASK python -c "import common_ws as C; n = len(C.windows(C.load_meta(), 'train')['cur']); print(round(113 * n / 32 / 1000) * 1000)")
+                     CONT_SEED=1 ;;
   *) echo "unknown TASK '$TASK'" >&2; exit 2 ;;
 esac
 K=$((STEPS / 1000))
@@ -37,7 +41,8 @@ TAG=ph_conv_${K}k
 ARGS=(--task "$TASK" --act conv --steps "$STEPS")
 case "$STAGE" in
   base) ARGS+=(${BASE_EXTRA[@]+"${BASE_EXTRA[@]}"}) ;;
-  cont) ARGS+=(--init "$CKPT_ROOT/wm/mimicgen_${TASK}_224x224_dinowm_${TAG}/wm_dinov2s14_${TAG}.pt"
+  cont) PFX=mimicgen_; case "$TASK" in robotwin2_*) PFX= ;; esac
+        ARGS+=(--init "$CKPT_ROOT/wm/${PFX}${TASK}_224x224_dinowm_${TAG}/wm_dinov2s14_${TAG}.pt"
                --lr 1e-4 --seed "$CONT_SEED" --tag-suffix "_cont${K}k" --snapshot-steps 50000,100000) ;;
   *) echo "unknown STAGE '$STAGE' (base|cont)" >&2; exit 2 ;;
 esac

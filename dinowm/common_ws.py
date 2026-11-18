@@ -39,6 +39,12 @@ ROLLOUTS = {
     "threading_d0": "mimicgen_threading_d0_224x224_mtdit_flow_55k",
     "hammer_cleanup_d1": "mimicgen_hammer_cleanup_d1_224x224_mtdit_flow_35k",
 }
+# RoboTwin 2.0 tasks (aloha-agilex, 4 cameras, 14-D joint state/action): rollouts of the RoboTwin MT-DiT prior,
+# recorded by robotwin/record_rollouts.py, 50 successes + 50 failures (train = episodes 0-39, held out = 40-49).
+ROBOTWIN = {
+    "robotwin2_open_laptop": "robotwin2_open_laptop_224x224_mtdit_flow_20k",
+}
+ROLLOUTS.update(ROBOTWIN)
 TASKS = tuple(ROLLOUTS)
 
 WS_TASK = os.environ.get("WS_TASK", "")
@@ -50,12 +56,18 @@ WM_OUT = CKPT / "wm"
 OUT = Path(os.environ.get("RUNS_ROOT", _ASSETS / "runs")) / "wm_curves"
 FRAMES = CACHE / f"{WS_TASK}_frames_u8.npy"
 META = CACHE / f"{WS_TASK}_meta.npz"
-CAMS = ("agentview", "eye_in_hand")
+IS_ROBOTWIN = WS_TASK in ROBOTWIN
+if IS_ROBOTWIN:
+    CAMS = ("cam_high", "cam_left_wrist", "cam_right_wrist", "cam_front")
+    ACT_DIM, STATE_DIM, TRAIN_EPISODES, EEF_XYZ = 14, 14, 40, False   # proprio = the 14 joints (no eef in the state)
+else:
+    CAMS = ("agentview", "eye_in_hand")
+    ACT_DIM, STATE_DIM, TRAIN_EPISODES, EEF_XYZ = 7, 9, 80, True      # state[:3] = eef position (m)
+N_VIEWS = len(CAMS)
 H = 8
-TRAIN_EPISODES = 80
 IMNET_MEAN = (0.485, 0.456, 0.406)
 IMNET_STD = (0.229, 0.224, 0.225)
-SHAPE1 = (2, 224, 224, 3)
+SHAPE1 = (N_VIEWS, 224, 224, 3)
 FRAME_BYTES = int(np.prod(SHAPE1))
 
 
@@ -85,7 +97,8 @@ def _need_task(expect: str | None = None) -> str:
 def wm_path(task: str, tag: str) -> Path:
     """Where train_wm_ph.py writes a world model and where every consumer looks for it. The directory name is
     load-bearing: train_online refuses a --dino-wm-ckpt whose path does not contain mimicgen_<task>_224x224_dinowm."""
-    return WM_OUT / f"mimicgen_{task}_224x224_dinowm_{tag}" / f"wm_dinov2s14_{tag}.pt"
+    prefix = "" if task in ROBOTWIN else "mimicgen_"
+    return WM_OUT / f"{prefix}{task}_224x224_dinowm_{tag}" / f"wm_dinov2s14_{tag}.pt"
 
 
 def shift_fixed(x: torch.Tensor, off: torch.Tensor, pad: int) -> torch.Tensor:

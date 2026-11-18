@@ -12,5 +12,5 @@ source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
 NAME=dsrl-na-q_${TASK}_img_bs256_ue1_ncrit10_ncs1_ramp75k_mish_lsm5_alr1.5e-3_pd2_buf100k_exec56resample_demo1.0to0.1x40k_${K}_s$SEED
 GROUP=${TASK}_q_dsrl
 ARGS=("${COMMON[@]}" --q-critic --n-critics 10 --tau 0.01 --critic-grad-clip 10 --noise-critic-steps 1 --policy-delay 2 --buffer-size 100000
-  --batch-size 256 --train-freq 1 --utd 1 --dvd-actor-steps 1)
+  --batch-size 256 --train-freq 1 --utd 1 --dvd-actor-steps 1 ${SUITE_ARGS[@]+"${SUITE_ARGS[@]}"})
 ARGS+=(--wandb-project "$WANDB_PROJECT" --wandb-name "$NAME" --output-dir "$RUNS_ROOT/$NAME")

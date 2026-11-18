@@ -35,8 +35,9 @@ def assert_frame_size() -> None:
             f"--dvd-dynamics dino_wm needs PIXEL_IMG={IMAGE_SIZE} (got {PIXEL_IMG}); the world "
             "model was trained on unresized 224x224 frames and pixel.preprocess is only the "
             "identity at 224")
-    if tuple(CAMERAS) != ("agentview", "eye_in_hand"):
-        raise RuntimeError(f"dino-wm expects views ('agentview', 'eye_in_hand'), got {CAMERAS}")
+    from .suite import CAMERAS as SUITE_CAMERAS
+    if tuple(CAMERAS) != tuple(SUITE_CAMERAS):
+        raise RuntimeError(f"dino-wm expects views {SUITE_CAMERAS}, got {CAMERAS}")
 
 
 class Bf16Adapter(DinoWmAdapter):

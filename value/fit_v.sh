@@ -30,8 +30,15 @@ case "$TASK" in
   square_d0|square_d1) TAG=ph_conv_150k ;;
   threading_d0)        TAG=ph_conv_168k ;;
   hammer_cleanup_d1)   TAG=ph_conv_217k ;;
+  robotwin2_open_laptop) TAG=ph_conv_109k ;;   # RoboTwin: mc only; rm_scores/<task>/predictions.parquet holds the
+                                               # row set alone (score_rollouts.default_rows' rule, no teacher scores)
   *) echo "unknown TASK '$TASK'" >&2; exit 2 ;;
 esac
+# readout width = N_VIEWS x 384 (dino_wm.MQATTN_OUT_DIM, which sizes V's input on the RL side): 768 on MimicGen's two
+# cameras, 1536 on RoboTwin's four (the same 4x compression of the 4 queries per camera)
+PFX=mimicgen_ OUT_DIM=768; export DVD_SUITE=mimicgen
+case "$TASK" in robotwin2_*) PFX= OUT_DIM=1536 DVD_SUITE=robotwin
+  [ "$RECIPE" = mc ] || { echo "$TASK has no RoboMeter teacher: RECIPE=mc only" >&2; exit 2; } ;; esac
 SCORES=$TASK TEACHER=$TASK SUFFIX=mqattn_pv4 EXTRA=()
 case "$RECIPE" in
   pv4) ;;
@@ -45,9 +52,9 @@ case "$RECIPE" in
     esac ;;
   *) echo "unknown RECIPE '$RECIPE' (pv4|pv4_seg|mc)" >&2; exit 2 ;;
 esac
-teacher "$TEACHER"
-ARGS=(--task "$TASK" --wm "$CKPT_ROOT/wm/mimicgen_${TASK}_224x224_dinowm_${TAG}/wm_dinov2s14_${TAG}.pt" --tag "$TAG"
-      --per-view --queries 4 --out-dim 768 --suffix "$SUFFIX"
+if [ -n "$PFX" ]; then teacher "$TEACHER"; else TEACHER_LORA=none; fi
+ARGS=(--task "$TASK" --wm "$CKPT_ROOT/wm/${PFX}${TASK}_224x224_dinowm_${TAG}/wm_dinov2s14_${TAG}.pt" --tag "$TAG"
+      --per-view --queries 4 --out-dim "$OUT_DIM" --suffix "$SUFFIX"
       --scores "$CKPT_ROOT/rm_scores/$SCORES/predictions.parquet" --teacher "$TEACHER_LORA"
       ${EXTRA[@]+"${EXTRA[@]}"})
 if [ "${1:-}" = "--print" ]; then printf '%s\n' "WS_TASK=$TASK" python value/fit_v_mqattn.py "${ARGS[@]}"; exit 0; fi

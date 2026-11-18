@@ -34,20 +34,28 @@ case ${TASK:-} in
   square_d1)         PRIOR=square_d1_45k_statefix;         WM_STEPS=150k; V_SEG=_seg ;;
   threading_d0)      PRIOR=threading_d0_55k_statefix;      WM_STEPS=168k; V_SEG=_seg ;;
   hammer_cleanup_d1) PRIOR=hammer_cleanup_d1_35k_statefix; WM_STEPS=217k; V_SEG= ;;
+  # RoboTwin 2.0 (rl/online_rl_mimicgen/suite.py): prior = step 20k of robotwin2_open_laptop_224x224_mtdit_flow_40k
+  # (52 % on 50 eval episodes; the first checkpoint >= 40 %, the WM's rollout policy); WM 109k = 113 passes over its
+  # train windows (dinowm/train_wm.sh); no RoboMeter teacher or pv4 V for this task (DSRL arms q and oursmc only)
+  robotwin2_open_laptop) PRIOR=robotwin2_open_laptop_20k;   WM_STEPS=109k; V_SEG= ;;
   *)
-    echo "TASK must be square_d0, square_d1, threading_d0 or hammer_cleanup_d1 (got '${TASK:-}')" >&2
+    echo "TASK must be square_d0, square_d1, threading_d0, hammer_cleanup_d1 or robotwin2_open_laptop (got '${TASK:-}')" >&2
     return 2 ;;
+esac
+case $TASK in
+  robotwin2_*) export DVD_SUITE=robotwin; PFX= ;;
+  *)           export DVD_SUITE=mimicgen; PFX=mimicgen_ ;;
 esac
 
 PRIOR_DIR=$CKPT_ROOT/priors/$PRIOR
 WM_BASE_TAG=ph_conv_$WM_STEPS
 WM_CONT_TAG=ph_conv_${WM_STEPS}_cont$WM_STEPS
-WM_BASE=$CKPT_ROOT/wm/mimicgen_${TASK}_224x224_dinowm_$WM_BASE_TAG/wm_dinov2s14_$WM_BASE_TAG.pt
-WM_CONT=$CKPT_ROOT/wm/mimicgen_${TASK}_224x224_dinowm_$WM_CONT_TAG/wm_dinov2s14_$WM_CONT_TAG.pt
+WM_BASE=$CKPT_ROOT/wm/${PFX}${TASK}_224x224_dinowm_$WM_BASE_TAG/wm_dinov2s14_$WM_BASE_TAG.pt
+WM_CONT=$CKPT_ROOT/wm/${PFX}${TASK}_224x224_dinowm_$WM_CONT_TAG/wm_dinov2s14_$WM_CONT_TAG.pt
 V_PV4=$CKPT_ROOT/value/v_dino_robometer_pred_progress_${TASK}_${WM_BASE_TAG}_mqattn_pv4
 V_DSRL=$V_PV4$V_SEG
 V_DSRL_TOKEN=mqattn_pv4${V_SEG:+seg}               # run-name token of V_DSRL
 V_MC=$CKPT_ROOT/value/v_dino_mc_return_${TASK}_${WM_BASE_TAG}_mqattn_pv4
 SPOOL=$SPOOL_ROOT/$TASK
-DEMO_DATASET=$DATA_ROOT/mimicgen_${TASK}_224x224
-PIXEL_CACHE_FILE=$CACHE_ROOT/pixel_cache/pixel_cache_mimicgen_${TASK}_224x224_224.npy
+DEMO_DATASET=$DATA_ROOT/${PFX}${TASK}_224x224
+PIXEL_CACHE_FILE=$CACHE_ROOT/pixel_cache/pixel_cache_${PFX}${TASK}_224x224_224.npy

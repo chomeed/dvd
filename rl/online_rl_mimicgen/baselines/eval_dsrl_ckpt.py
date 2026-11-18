@@ -45,6 +45,10 @@ def main() -> None:
                     help="the run's config.json. Default: <run>/config.json with <run> two levels above the real "
                          "checkpoint file (--ckpt is resolved through symlinks). With --config, the run is the "
                          "directory holding that file")
+    ap.add_argument("--prior-only", action="store_true",
+                    help="ignore the actor: every chunk's executed noise is a fresh N(0, I) draw, i.e. the frozen prior "
+                         "itself under the run's DSRL execution (action steps, integration steps, single-frame "
+                         "conditioning) -- the step-0 baseline of a run. --ckpt still names the run")
     a = ap.parse_args()
     run = a.config.absolute().parent if a.config else a.ckpt.resolve().parents[1]
     config_path = a.config or run / "config.json"
@@ -106,17 +110,24 @@ def main() -> None:
     model.policy.set_training_mode(False)
     model.num_timesteps = 10 ** 12
 
+    seeds = list(range(a.seed_start, a.seed_start + a.episodes))
+    if task_cfg.get("suite") == "robotwin":   # the prior's own eval seeds: expert-feasible, from 100000
+        from ..robotwin_env import eval_seeds
+        seeds = eval_seeds(cfg["task"], a.seed_start, a.episodes)
     successes, lengths, started = [], [], time.time()
-    for i in range(a.episodes):
-        seed = a.seed_start + i
+    for i, seed in enumerate(seeds):
         torch.manual_seed(seed); np.random.seed(seed); random.seed(seed)
-        env.episode_index = i
+        env.seed, env.episode_index = seed, 0     # DinoFrameEnv.reset uses seed + episode_index
         obs, _ = env.reset()
         success, steps = False, 0
         while True:
-            model._last_obs = obs[None]
-            with torch.no_grad():
-                action, _ = model._sample_action(learning_starts=0)
+            if a.prior_only:
+                noise = torch.randn(1, flow.horizon, flow.action_dim, device=flow.device)   # what the ramp draws
+                action = flow(obs[None], noise, return_numpy=True)                          # -> decoded chunk
+            else:
+                model._last_obs = obs[None]
+                with torch.no_grad():
+                    action, _ = model._sample_action(learning_starts=0)
             obs, _, terminated, truncated, info = env.step(action[0])
             steps += int(info["primitive_steps"])
             success = success or bool(info["is_success"])
@@ -128,7 +139,10 @@ def main() -> None:
 
     out = {"ckpt": str(a.ckpt), "run": run.name, "method": method, "episodes": len(successes),
            "success_rate": 100.0 * float(np.mean(successes)), "successes": successes, "lengths": lengths,
-           "seed_start": a.seed_start, "protocol": ("dsrl deterministic noise mu(s) per chunk (TD3-style actor, no exploration noise, no best-of-N)"
+           "seed_start": a.seed_start, "seeds": seeds, "prior_only": bool(a.prior_only),
+           **({"sim_hangs": env.env.hangs, "sim_errors": env.env.errors, "unstable_seeds": env.env.skipped}
+              if hasattr(env.env, "hangs") else {}),
+           "protocol": "frozen prior: N(0, I) executed noise per chunk (--prior-only)" if a.prior_only else ("dsrl deterministic noise mu(s) per chunk (TD3-style actor, no exploration noise, no best-of-N)"
                          if model.deterministic_actor else "dsrl single noise draw per chunk (stochastic pi_W sample, no best-of-N)"),
            "minutes": (time.time() - started) / 60}
     a.out.parent.mkdir(parents=True, exist_ok=True)

@@ -14,10 +14,8 @@ import torch.nn.functional as F
 HORIZON = 8
 FEATURE_DIM = 384
 N_PATCHES = 196
-N_VIEWS = 2
+from .suite import N_VIEWS, ACTION_DIM, PROPRIO_DIM as STATE_DIM  # 2 / 7 / 9 on MimicGen (suite.py)
 HISTORY = 2
-ACTION_DIM = 7
-STATE_DIM = 9
 IMAGE_SIZE = 224
 
 DINO_ID = "facebook/dinov2-small"
@@ -661,8 +659,20 @@ def load_dino_wm(ckpt: str | Path = DEFAULT_CKPT, device="cpu",
               f"(from the weights)", flush=True)
 
 
-    model = DinoDynamics(dino, None, N_VIEWS, ACTION_DIM if action_dim is None else int(action_dim),
-                         STATE_DIM if state_dim is None else int(state_dim), history=history,
+    # views / action / state sizes come from the weights (MimicGen 2 / 7 / 9, RoboTwin 4 / 14 / 14); an explicit
+    # action_dim / state_dim must agree with them
+    n_views = int(payload["view_emb"].shape[0]) if "view_emb" in payload else N_VIEWS
+    w_act = (int(payload["act_conv.0.weight"].shape[1]) if "act_conv.0.weight" in payload else
+             int(payload["act_tok.weight"].shape[1]) // HORIZON if "act_tok.weight" in payload else None)
+    w_state = int(payload["state_tok.weight"].shape[1]) if "state_tok.weight" in payload else None
+    for name, asked, found in (("action_dim", action_dim, w_act), ("state_dim", state_dim, w_state)):
+        if asked is not None and found is not None and int(asked) != found:
+            raise RuntimeError(f"{name}={asked} was requested for {ckpt}, but its weights have {found}")
+    action_dim = int(action_dim) if action_dim is not None else (w_act or ACTION_DIM)
+    state_dim = int(state_dim) if state_dim is not None else (w_state or STATE_DIM)
+    if (n_views, action_dim, state_dim) != (N_VIEWS, ACTION_DIM, STATE_DIM):
+        print(f"[dino-wm] {n_views} views, action {action_dim}-D, state {state_dim}-D (from the weights)", flush=True)
+    model = DinoDynamics(dino, None, n_views, action_dim, state_dim, history=history,
                          depth=depth, heads=heads, mlp_dim=mlp_dim, image_size=IMAGE_SIZE,
                          flow=flow, residual=bool(residual),
                          state_head=bool(state_head) or head_in_ckpt,

@@ -4,17 +4,23 @@ from __future__ import annotations
 import numpy as np
 import torch
 import torch.nn.functional as F
+import torch.utils.checkpoint
 from torch import nn
 
 import os as _os
 
 
 IMG = int(_os.environ.get("PIXEL_IMG", 84))
-PROPRIO = 9
+from .suite import CAMERAS as _SUITE_CAMERAS, PROPRIO_DIM as PROPRIO  # 9 on MimicGen (suite.py)
+
+
+# PIXEL_GRAD_CKPT=1: activation checkpointing of the IMPALA towers (exact; default on for RoboTwin's 4 cameras x
+# 224 px, whose batch-256 critic update does not fit next to the simulator otherwise)
+GRAD_CKPT = _os.environ.get("PIXEL_GRAD_CKPT", "1" if len(_SUITE_CAMERAS) > 2 else "0") == "1"
 
 
 CAMERAS = tuple(c for c in _os.environ.get(
-    "PIXEL_CAMERAS", "agentview,eye_in_hand").split(",") if c)
+    "PIXEL_CAMERAS", ",".join(_SUITE_CAMERAS)).split(",") if c)
 
 
 class _ResidualBlock(nn.Module):
@@ -73,7 +79,11 @@ class PixelEncoder(nn.Module):
         if augment:
             x = random_shift(x.reshape(-1, *x.shape[2:]),
                              pad=self.shift_pad).reshape(x.shape)
-        feats = [t(x[:, i]) for i, t in enumerate(self.towers)]
+        if GRAD_CKPT and torch.is_grad_enabled():   # recompute each tower in backward: same math, ~1/10 the memory
+            feats = [torch.utils.checkpoint.checkpoint(t, x[:, i], use_reentrant=False)
+                     for i, t in enumerate(self.towers)]
+        else:
+            feats = [t(x[:, i]) for i, t in enumerate(self.towers)]
         return torch.cat(feats + [proprio], dim=-1)
 
 

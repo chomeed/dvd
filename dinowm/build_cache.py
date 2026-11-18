@@ -74,7 +74,7 @@ def main():
     args = ap.parse_args()
     task = C._need_task(args.task)
     flow = args.flow or C.ROLLOUTS[task]
-    if f"mimicgen_{task}_" not in flow:
+    if f"{'' if task in C.ROBOTWIN else 'mimicgen_'}{task}_" not in flow:
         raise SystemExit(f"--flow {flow} is not a {task} rollout set (WS_TASK={task!r} names the cache it would fill)")
     splits = {"success": f"{flow}_success", "failure": f"{flow}_failure"}
     missing = [str(DS / name) for name in splits.values() if not (DS / name / "data").is_dir()]

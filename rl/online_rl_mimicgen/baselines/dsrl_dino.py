@@ -448,7 +448,8 @@ class DSRLDVDDino(DSRLNA):
 
 
     @torch.no_grad()
-    def _dvd_scores(self, scaled: torch.Tensor, action: torch.Tensor, ctx: torch.Tensor, chunk: int = 256) -> torch.Tensor:
+    def _dvd_scores(self, scaled: torch.Tensor, action: torch.Tensor, ctx: torch.Tensor,
+                    chunk: int = 1024 // dino_dvd.N_VIEWS ** 2) -> torch.Tensor:   # 256 rows on 2 views, 64 on 4
         """Per-row gamma^8 V(f(ctx, s, a)) -- exactly DvdTerm.objective's value before it is averaged and normalised (dvd_term.py:436-441), with model_proprio(record=False) so dvd_v_proprio_shift_mm keeps meaning the actor's rows."""
         term, adapter = self.dvd_term, self.adapter
         saved, was = getattr(adapter, "ctx_feats", None), adapter.training
@@ -694,6 +695,75 @@ class DinoCampaignLog(CampaignLog):
     """CampaignLog plus train_online-style episode rows, and checkpoints WITHOUT the replay (see module docstring)."""
 
     eval_episodes, eval_workers, eval_seed_start = 0, 2, 10000
+    inline_episodes = 0
+
+    def configure_inline_eval(self, episodes: int, seed_start: int, task: str) -> None:
+        """--inline-eval-episodes: score each checkpoint IN THIS PROCESS on the training simulator and prior (no
+        second simulator: RoboTwin's ~6 GB renderer per eval subprocess does not fit next to the runs). At the first
+        episode boundary after a checkpoint, the checkpoint's actor weights (snapshotted at save time) are swapped
+        in, the eval seeds are played with eval_dsrl_ckpt's protocol (one stochastic noise draw per chunk, no
+        exploration ramp), the live actor is restored, and the training episode the VecEnv had just begun is
+        re-created from its seed (same initial state), so the training stream continues unchanged."""
+        self.inline_episodes = int(episodes)
+        self._inline_pending, self._inline_seen = [], set()
+        if not self.inline_episodes:
+            return
+        if TASKS[task].get("suite") == "robotwin":
+            from ..robotwin_env import eval_seeds
+            self.inline_seeds = eval_seeds(task, seed_start, self.inline_episodes)
+        else:
+            self.inline_seeds = list(range(seed_start, seed_start + self.inline_episodes))
+
+    def _inline_eval(self) -> None:
+        model, fenv = self.model, self.env
+        actor = model.actor
+        live = {k: v.detach().clone() for k, v in actor.state_dict().items()}
+        saved = (fenv.seed, fenv.episode_index, fenv.primitive_steps, model._last_obs, model.eval_mode)
+        pending, self._inline_pending = self._inline_pending, []
+        try:
+            for steps, ckpt, snap in pending:
+                actor.load_state_dict(snap)
+                model.eval_mode = True
+                successes, lengths, t0 = [], [], time.time()
+                for seed in self.inline_seeds:
+                    fenv.seed, fenv.episode_index = seed, 0
+                    obs, _ = fenv.reset()
+                    success, n = False, 0
+                    while True:
+                        model._last_obs = obs[None]
+                        with torch.no_grad():
+                            action, _ = model._sample_action(learning_starts=0)
+                        obs, _, terminated, truncated, info = fenv.step(action[0])
+                        n += int(info["primitive_steps"])
+                        success = success or bool(info["is_success"])
+                        if terminated or truncated:
+                            break
+                    successes.append(bool(success))
+                    lengths.append(n)
+                res = {"ckpt": str(ckpt), "run": self.output_dir.name, "env_steps": steps, "episodes": len(successes),
+                       "success_rate": 100.0 * float(np.mean(successes)), "successes": successes, "lengths": lengths,
+                       "seeds": list(self.inline_seeds), "minutes": (time.time() - t0) / 60,
+                       "protocol": "inline: dsrl single noise draw per chunk (stochastic pi_W sample, no best-of-N), "
+                                   "the checkpoint's actor on the training process's simulator and prior",
+                       **({"sim_hangs": fenv.env.hangs, "sim_errors": fenv.env.errors}
+                          if hasattr(fenv.env, "hangs") else {})}
+                out = self.output_dir / "evals" / f"{steps:07d}.json"
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(res, indent=1) + "\n")
+                row = {"env_steps": steps, "success_rate": res["success_rate"], "episodes": res["episodes"],
+                       "avg_length": float(np.mean(lengths))}
+                with self.metrics.open("a") as handle:
+                    handle.write(json.dumps({"kind": "eval", **row}) + "\n")
+                if self.wandb_run is not None:
+                    self.wandb_run.log({f"eval/{k}": v for k, v in row.items()}, step=self.env_steps)
+                print(f"[dsrl-dino] inline eval {Path(ckpt).name}: {row['success_rate']:.1f}% over {row['episodes']} "
+                      f"episodes ({res['minutes']:.1f} min)", flush=True)
+        finally:
+            actor.load_state_dict(live)
+            fenv.seed, fenv.episode_index, fenv.primitive_steps, last_obs, model.eval_mode = saved
+            fenv.episode_index -= 1          # reset() uses seed + episode_index, then increments it
+            fenv.reset()
+            model._last_obs = last_obs
 
     def configure_async_eval(self, episodes: int, workers: int, seed_start: int) -> None:
         """--async-eval-episodes: each checkpoint is scored by eval_dsrl_ckpt in a subprocess while training continues."""
@@ -709,7 +779,15 @@ class DinoCampaignLog(CampaignLog):
                                              "success": bool(info["is_success"])}) + "\n")
         if self.eval_episodes:
             self._pump_evals()
-        return CampaignLog._on_step(self)
+        go_on = CampaignLog._on_step(self)
+        if self.inline_episodes and self._inline_pending and any(self.locals["dones"]):
+            self._inline_eval()
+        return go_on
+
+    def _on_training_end(self) -> None:
+        CampaignLog._on_training_end(self)
+        if self.inline_episodes and self._inline_pending:
+            self._inline_eval()
 
     def _save(self) -> None:
         path = self.output_dir / "checkpoints" / f"{self.env_steps:07d}"
@@ -717,6 +795,10 @@ class DinoCampaignLog(CampaignLog):
         torch.save(self.model.dvd_state_dict(), f"{path}_dvd.pt")
         self.last_save = self.env_steps
         print(f"[dsrl-dino] checkpoint {path}.zip + {path.name}_dvd.pt (replay not saved; no --resume)", flush=True)
+        if self.inline_episodes and self.env_steps not in self._inline_seen:
+            self._inline_seen.add(self.env_steps)
+            snap = {k: v.detach().clone() for k, v in self.model.actor.state_dict().items()}
+            self._inline_pending.append((self.env_steps, Path(f"{path}.zip"), snap))
         if self.eval_episodes and self.env_steps not in self._eval_seen:     # _on_training_end re-saves the last step
             self._eval_seen.add(self.env_steps)
             self._eval_queue.append((self.env_steps, Path(f"{path}.zip"), 0))
@@ -872,6 +954,10 @@ def build_dino_parser():
                    help="evaluate every saved checkpoint with eval_dsrl_ckpt (single noise draw) in a background "
                         "subprocess and log eval/success_rate against eval/env_steps; 0 = off (evals left to a daemon)")
     g.add_argument("--async-eval-workers", type=int, default=2, help="concurrent eval subprocesses per run")
+    g.add_argument("--inline-eval-episodes", type=int, default=0,
+                   help="score every checkpoint in-process on the training simulator (DinoCampaignLog."
+                        "configure_inline_eval; seeds from --async-eval-seed-start); RoboTwin, where a second simulator "
+                        "per eval does not fit on the GPU")
     g.add_argument("--async-eval-seed-start", type=int, default=10000, help="eval env seeds seed_start .. + episodes - 1")
     g.add_argument("--no-value-distill", action="store_true",
                    help="ablation: V is trained by TD ONLY. The RoboMeter distiller and the episode hook that "
@@ -931,6 +1017,9 @@ def main() -> None:
     set_seed(args.seed)
 
     task_cfg = TASKS[args.task]
+    from ..suite import check_task
+    check_task(task_cfg, args.task)
+    os.environ.setdefault("ROBOTWIN_SIM_LOGS", str(out / "sim_logs"))   # RoboTwin only; eval subprocesses inherit it
     state_dim = int(task_cfg["state_dim"])
     checkpoint = find_latest_checkpoint(args.base_output)
     prior = FrozenPolicyPrior(args.task, checkpoint, args.action_steps, args.inference_steps)
@@ -978,7 +1067,8 @@ def main() -> None:
         from ..robometer_distill import RoboMeterDistiller
         from ..value_model import ValueEnsemble
 
-        adapter = dino_dvd.build(args.dino_wm_ckpt, device=device, bf16=True, action_dim=7, arch=args.dino_wm_arch,
+        adapter = dino_dvd.build(args.dino_wm_ckpt, device=device, bf16=True, action_dim=flow.action_dim, arch=args.dino_wm_arch,
+                                 dvd_checkpoint=args.dvd_grad_checkpoint,   # also recompute the WM predictor's layers
                                  state_head=True)
         wm = adapter.wm
         if not getattr(wm, "has_state_head", False) or bool((wm.state_delta_scale == 1.0).all()):
@@ -1109,7 +1199,7 @@ def main() -> None:
               "mu(s) at eval, no entropy term", flush=True)
     fx = model.actor.features_extractor
     print(f"[dsrl-dino] actor input: {type(fx).__name__} -> {fx.features_dim} "
-          f"({'IMPALA ' + str(args.pixel_feature_dim) + 'x2 cams @224 + 9 scaled proprio, DrQ pad ' + str(args.pixel_shift_pad) + ', encoder in actor optimiser' if args.image_actor else 'scaled state prefix (privileged object poses included)'}); "
+          f"({'IMPALA ' + str(args.pixel_feature_dim) + 'x' + str(len(dino_dvd.CAMERAS)) + ' cams @224 + ' + str(PIXEL_PROPRIO) + ' scaled proprio, DrQ pad ' + str(args.pixel_shift_pad) + ', encoder in actor optimiser' if args.image_actor else 'scaled state prefix (privileged object poses included)'}); "
           f"actor MLP {net}, lr {args.lr}; batch {args.batch_size}, "
           f"{'value signal: TD pixel Q (Q^W)' if args.q_critic else ('dvd_rows ' + ('all' if args.dvd_rows <= 0 else str(args.dvd_rows)))}, "
           f"train every {args.train_freq} chunks x {args.utd} grad steps, {args.dvd_actor_steps} actor step(s)"
@@ -1132,6 +1222,7 @@ def main() -> None:
 
     logger = DinoCampaignLog(out, args.total_env_steps, args.save_freq, env, wandb_run)
     logger.configure_async_eval(args.async_eval_episodes, args.async_eval_workers, args.async_eval_seed_start)
+    logger.configure_inline_eval(args.inline_eval_episodes, args.async_eval_seed_start, args.task)
     started = time.time()
     model.learn(total_timesteps=10 ** 9, callback=logger, log_interval=None)
     logger.drain_evals()

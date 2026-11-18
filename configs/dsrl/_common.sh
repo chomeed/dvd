@@ -25,6 +25,16 @@ COMMON=(--task "$TASK" --variant na --seed "$SEED" --base-output "$PRIOR_DIR"
   --actor-grad-clip 10 --ent-coef-lr 1.5e-3 --activation mish --log-std-min -5 --executed-noise-only resample
   --progressive-exploration-steps 75000 --expert-ratio 0.3 --adaptive-expert-ratio
   --async-eval-episodes 100 --async-eval-workers 2 --async-eval-seed-start 10000)
+# RoboTwin (appended after each arm's own flags, so these win): the prior's eval protocol (the first EVAL_EPS
+# expert-feasible seeds from 100000, as robotwin/eval_ckpt.py) run INLINE on the training simulator (an eval
+# subprocess needs its own ~6 GB renderer, which does not fit next to the runs), and a replay of RTW_BUFFER chunks
+# (4 cameras x 224 px: ~1.2 MB per chunk for q, ~1.8 MB with the previous frames for the DVD arms; the MimicGen sizes
+# would not fit in host RAM)
+SUITE_ARGS=()
+if [ "$DVD_SUITE" = robotwin ]; then
+  SUITE_ARGS=(--async-eval-episodes 0 --inline-eval-episodes "${EVAL_EPS:-50}" --async-eval-seed-start 100000
+    --buffer-size "${RTW_BUFFER:-20000}" --dvd-grad-checkpoint)   # exact recompute in backward (DiT steps + WM layers)
+fi
 
 # The four DVD arms. Set before calling:
 #   VDIR      V directory          RTOK    its run-name token          VINIT   V-init name token ("" = none)
@@ -44,5 +54,6 @@ dsrl_dvd_cell() {
   if [ "$NODISTILL" = 1 ]; then ARGS+=(--no-value-distill); fi
   if [ "$SCRATCH" = 1 ]; then ARGS+=(--value-scratch --value-pool-scratch); fi
   ARGS+=(--batch-size 64 --train-freq 4 --utd 2 --dvd-actor-steps 2 --dvd-fit-utd 0.25 --value-lr 1e-4 --dvd-dynamics-lr 1e-4)
+  ARGS+=(${SUITE_ARGS[@]+"${SUITE_ARGS[@]}"})
   ARGS+=(--wandb-project "$WANDB_PROJECT" --wandb-name "$NAME" --output-dir "$RUNS_ROOT/$NAME")
 }

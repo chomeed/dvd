@@ -73,7 +73,8 @@ from online_rl_mimicgen.dino_wm import load_dino_wm  # noqa: E402
 from online_rl_mimicgen.pool_mqattn import MultiQueryAttnPool  # noqa: E402
 from online_rl_mimicgen.value_model import VNet  # noqa: E402
 
-H, TRAIN_EPISODES, DIM, STEPS = 8, 80, 384, 20000
+H, DIM, STEPS = 8, 384, 20000
+TRAIN_EPISODES = C.TRAIN_EPISODES   # 80 on MimicGen; RoboTwin 40 (dinowm/common_ws.py)
 GAMMA = 0.99
 HIDDEN = (256, 256, 256)
 PREFIX = {"pred_progress": "v_dino_robometer_pred_progress", "mc": "v_dino_mc_return"}
@@ -133,16 +134,16 @@ def main():
               f"failure rows {y[_sp == 'failure'].mean():.3f}; corr(progress, mc) {np.corrcoef(prog, y)[0, 1]:.3f}", flush=True)
     ep = df.episode_index.to_numpy()
     fr = df.frame_index.to_numpy()
-    ST = M["state"][:, :9].astype(np.float32)
+    ST = M["state"][:, :C.STATE_DIM].astype(np.float32)   # 9 on MimicGen, the 14 joints on RoboTwin
     kw = {}
     if args.arch:
         d_, h_, m_ = (int(x) for x in args.arch.split(","))
         kw = dict(depth=d_, heads=h_, mlp_dim=m_, heads_explicit=True)
     wm = load_dino_wm(args.wm, device=dev, **kw)
-    A = dino_dvd.Bf16Adapter(wm, action_dim=7, bf16=True)
+    A = dino_dvd.Bf16Adapter(wm, action_dim=C.ACT_DIM, bf16=True)
     rd = C.FrameReader()
     n = len(df)
-    Za = torch.empty((n, 2, 196, DIM), dtype=torch.float16, device=dev)
+    Za = torch.empty((n, C.N_VIEWS, 196, DIM), dtype=torch.float16, device=dev)
     with torch.no_grad():
         for s0 in range(0, n, 128):
             Za[s0:s0 + 128] = dino_dvd.encode_frames(A, torch.as_tensor(rd.read(rows_t[s0:s0 + 128]), device=dev)).half()
@@ -151,17 +152,17 @@ def main():
     idx = np.where(ok)[0]
     cur = rows_t - H
     prev = np.where(fr - H >= H, rows_t - 2 * H, cur)
-    Zp = torch.empty((len(idx), 2, 196, DIM), dtype=torch.float16, device=dev)
-    Pp = torch.empty((len(idx), 9), dtype=torch.float32, device=dev)
+    Zp = torch.empty((len(idx), C.N_VIEWS, 196, DIM), dtype=torch.float16, device=dev)
+    Pp = torch.empty((len(idx), C.STATE_DIM), dtype=torch.float32, device=dev)
     with torch.no_grad():
         for s0 in range(0, len(idx), 64):
             j = idx[s0:s0 + 64]
-            both = rd.read(np.stack([prev[j], cur[j]], 1).reshape(-1)).reshape(len(j), 2, 2, 224, 224, 3)
+            both = rd.read(np.stack([prev[j], cur[j]], 1).reshape(-1)).reshape(len(j), 2, *C.SHAPE1)
             dino_dvd.set_context(A, dino_dvd.encode_frames(A, torch.as_tensor(both[:, 0], device=dev)),
                                  dino_dvd.encode_frames(A, torch.as_tensor(both[:, 1], device=dev)))
             act = torch.as_tensor(M["action"][cur[j][:, None] + np.arange(H)[None]].reshape(len(j), -1), device=dev, dtype=torch.float32)
             Zp[s0:s0 + len(j)] = A(torch.as_tensor(ST[cur[j]], device=dev), act).half()
-            Pp[s0:s0 + len(j)] = A.last_state_pred[:, :9].float()
+            Pp[s0:s0 + len(j)] = A.last_state_pred[:, :C.STATE_DIM].float()
     rd.close()
     print(f"actual {n} + predicted {len(idx)} patch grids on GPU [{time.time() - t0:.0f}s]", flush=True)
     yt = torch.as_tensor(y, device=dev)
@@ -181,11 +182,11 @@ def main():
     # ---- stage 1: readout + VNet jointly (seed 0)
     torch.manual_seed(0)
     pool = MultiQueryAttnPool(dim=DIM, queries=args.queries, per_view=args.per_view, out_dim=(args.out_dim or None),
-                              n_views=2, query_norm=False, share_queries=False, patches=196).to(dev)
+                              n_views=C.N_VIEWS, query_norm=False, share_queries=False, patches=196).to(dev)
     pdim = pool.pooled_dim
     print(f"stage 1 pool=mqattn queries={args.queries} per_view={args.per_view} concat_dim={pool.concat_dim} "
-          f"pooled_dim={pdim} v_input={pdim + 9} params={sum(q.numel() for q in pool.parameters())}", flush=True)
-    net0 = VNet(pdim + 9, HIDDEN).to(dev)
+          f"pooled_dim={pdim} v_input={pdim + C.STATE_DIM} params={sum(q.numel() for q in pool.parameters())}", flush=True)
+    net0 = VNet(pdim + C.STATE_DIM, HIDDEN).to(dev)
     opt = torch.optim.Adam(list(pool.parameters()) + list(net0.parameters()), lr=1e-3)
     sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     g = torch.Generator(device=dev).manual_seed(0)
@@ -200,7 +201,7 @@ def main():
     with torch.no_grad():
         Xa = torch.cat([torch.cat([pool(Za[s:s + 512].float(), "mqattn"), Pa[s:s + 512]], 1) for s in range(0, n, 512)])
         Xp = torch.cat([torch.cat([pool(Zp[s:s + 512].float(), "mqattn"), Pp[s:s + 512]], 1) for s in range(0, len(idx), 512)])
-    assert Xa.shape[1] == pdim + 9, (Xa.shape, pdim)
+    assert Xa.shape[1] == pdim + C.STATE_DIM, (Xa.shape, pdim)
     out = Path(args.out_root) / f"{PREFIX[args.target]}_{args.task}_{args.tag}_{args.suffix}"
     (out / "weights").mkdir(parents=True, exist_ok=True)
     metrics = {}
@@ -255,7 +256,7 @@ def main():
                           "0 on failures)"),
                target=args.target, world_model=Path(args.wm).name, robometer=args.teacher,
                scores="/".join(scores_path.parts[-2:]),
-               train_episodes=f"0-{TRAIN_EPISODES - 1}", eval_episodes=f"{TRAIN_EPISODES}-99", seeds=args.seeds,
+               train_episodes=f"0-{TRAIN_EPISODES - 1}", eval_episodes=f"{TRAIN_EPISODES}-{int(ep.max())}", seeds=args.seeds,
                fit_steps=args.steps, metrics=metrics, dino_pool="mqattn", mqattn_queries=args.queries,
                mqattn_per_view=args.per_view, mqattn_out_dim=(args.out_dim or None), mqattn_share_queries=False,
                mqattn_query_norm=False, mqattn_concat_dim=pool.concat_dim,
