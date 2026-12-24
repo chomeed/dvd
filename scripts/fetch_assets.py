@@ -6,7 +6,7 @@
 
 The models of the paper are in ONE public repository, https://huggingface.co/SRL-shared/dvd, with one folder per task
 (mimicgen/<task>/ and maniskill3/lift_peg_upright/, each holding base_policy/, dino_wm/, value_model/, robometer/ and
-refined_policies/). This script puts each part where the code looks for it; docs/ASSETS.md is the full table.
+refined_policies/). This script puts each part where the code looks for it; README.md ("Models and data") has the table.
 
 What a tier holds (each tier includes the one before it; sizes for all five tasks):
 
@@ -16,7 +16,7 @@ What a tier holds (each tier includes the one before it; sizes for all five task
   train    [default] run online RL                                                                   about 5.5 GB more
            the whole demo dataset. The demo pixel cache (46-86 GB per task) is then built locally:
            bash scripts/build_pixel_cache.sh TASK
-  offline  refit dynamics models and value models, retrain base policies (docs/OFFLINE_PIPELINE.md)  about 1.4 GB more
+  offline  refit dynamics models and value models, retrain base policies (AGENTS.md, section 5.5)       about 1.3 GB more
            the base policy's rollout datasets, the RoboMeter score tables, the base dynamics models that only the
            value-model fits read. MimicGen tasks only; these still come from the older per-asset repositories
 
@@ -67,7 +67,7 @@ TIERS = ("eval", "train", "offline")
 GROUPS = ("base", "dataset", "base_policy", "dynamics", "value", "robometer", "refined", "rollouts", "scores", "cache")
 OPTIONAL = ("robometer", "refined")                 # never part of a tier: --with
 MODEL_REPO = "SRL-shared/dvd"                       # the paper's models, one folder per task
-MODEL_REVISION = ""                                 # "" = the repository's head (not pinned yet: docs/ASSETS.md)
+MODEL_REVISION = ""                                 # "" = the repository's head (not pinned yet)
 RECORDED = "2026-12-24"
 
 # Per task: what configs/tasks.sh, rl/online_rl_mimicgen/common.py (TASKS), dinowm/common_ws.py (ROLLOUTS) and
@@ -473,7 +473,7 @@ def handle(item: Item, target: Path, source_of, namespace: str, report_only: boo
             head, _ = origin.listing(item)
             if head != item.revision:
                 origin.warnings.append(f"{item.repo}: its head is now {head[:12]}; the paper's runs used "
-                                       f"{item.revision[:12]} (docs/INSTALL.md)")
+                                       f"{item.revision[:12]} (environment.md)")
         return source, item.mb, state, bucket, item.mb if bucket == "to fetch" else 0.0
 
     present = exists(target)                                 # kind build

@@ -5,7 +5,7 @@
 #
 # Needs the task's RoboMeter server answering on $SPOOL_ROOT/<task> for the whole run
 # (bash scripts/robometer_teacher.sh start TASK); a run whose log shows "[rm-distill] DISABLED" lost it and trained
-# on with TD only. Reference runs exist for square_d0 and hammer_cleanup_d1 (docs/EXTRAS.md).
+# on with TD only. Reference runs exist for square_d0 and hammer_cleanup_d1 (configs/README.md).
 
 source "$(dirname "${BASH_SOURCE[0]}")/../dsrl/_common.sh"
 if [ -n "${VALUE_INIT:-}" ]; then echo "VALUE_INIT is not supported by this config" >&2; return 2; fi

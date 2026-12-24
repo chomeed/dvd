@@ -1,0 +1,44 @@
+# ManiSkill3 environment (the lift_peg task = LiftPegUpright): what the reference environment holds IN ADDITION to
+# requirements.txt. Install both into one environment of their own, never into an environment shared with other work:
+#
+#   conda create -n dvd_maniskill3 python=3.12.14 -y && conda activate dvd_maniskill3
+#   pip install --no-deps -r requirements.txt -r requirements-maniskill3.txt
+#
+# --no-deps is required here too: mani_skill 3.0.0b15 would otherwise pull its own torch and gymnasium. These are
+# the pins of the environment the LiftPegUpright runs on the reference machine used (a copy of the main environment
+# plus these packages; the demonstration dataset itself was rendered with mani_skill 3.0.1 / sapien 3.0.3, see
+# envs/maniskill3/README.md). Not installed into a clean environment yet.
+#
+mani_skill==3.0.0b15
+sapien==3.0.0b1
+transforms3d==0.4.2
+lxml==6.1.3
+trimesh==5.2.0
+pytorch_kinematics==0.7.4
+arm_pytorch_utilities==0.5.0
+pytorch-seed==0.2.0
+dacite==1.9.2
+tyro==1.0.17
+docstring_parser==0.18.0
+typeguard==4.6.0
+tabulate==0.10.0
+GitPython==3.2.1
+gitdb==4.0.12
+smmap==5.0.3
+nvidia-ml-py==13.615.71
+defusedxml==0.7.1
+ipython==9.18.1
+ipython_pygments_lexers==1.1.1
+asttokens==3.0.2
+executing==2.3.0
+jedi==0.20.1
+parso==0.8.7
+pexpect==4.9.0
+ptyprocess==0.7.0
+pure_eval==0.2.4
+stack-data==0.6.3
+traitlets==5.16.1
+matplotlib-inline==0.2.2
+prompt_toolkit==3.0.53
+wcwidth==0.9.4
+pyperclip==1.11.0

@@ -16,6 +16,15 @@ python tests/rl/test_legacy.py           # one script on its own (source scripts
 directory (`TEST_LOG_DIR` to choose it) and exits 0 only if no script failed. The scripts are not driven by pytest
 (pytest is not in `requirements.txt`, and collection by it has not been tried).
 
+**Since 2026-12-24** (`clean-release`): the launcher is `scripts/train.sh METHOD EVALUATOR TASK SEED`, runs are named
+`<method>_<evaluator>_<task>_<steps>k_s<seed>`, and the golden files are unchanged. `configs/_cells.py` maps each golden
+file to today's command, and the argv comparison is token for token except the run name. New checks:
+`test_resolved_config_maniskill3` (the four LiftPegUpright runs against `golden/maniskill3/`, the configurations
+their reference runs logged; `configs/make_golden_maniskill3.py`), `test_value_init_dicerl`,
+`test_paper_configs_train_v_by_td_only`, `test_run_lists`; `test_fetch_table_matches_configs` checks the table of
+the model repository `SRL-shared/dvd`. `rl/test_source_parity.py` knows `maniskill.py` as a new-only module (73
+hunks). TOTALS_PLACEHOLDER
+
 ## What PASS, SKIP and FAIL mean
 
 - **PASS**: the check ran and held.
@@ -82,7 +91,7 @@ lines only. That is the pre-flight to run before the first training run on a new
 
 | script | always (fresh clone) | with assets / checkouts | with `LIVE_TREE` / `LEGACY_RUNS` |
 |---|---|---|---|
-| `configs/test_configs.py` | `scripts/run.sh` produces the reference argv token for token for 32 cells x 2 budgets, with the reference run name, wandb group and environment; default `DISTILL` is the paper recipe; bad inputs are refused; the campaign lists are complete; the DICE-RL trainer resolves the argv to the reference configuration key by key, and the dry run prints the same; `scripts/env.sh` keeps to its own checkout; the table of `scripts/fetch_assets.py` targets the paths the configs name; `scripts/smoke_train.sh` launches the campaign cell with only its budget changed | DSRL configuration key by key (`DSRL_ROOT`); `test_installed_assets`: every prior resolves to the reference checkpoint, every world model and V directory a campaign cell names exists, every task has its state scaler; it also lists what is not built yet (pixel caches, dataset videos) | `LEGACY_RUNS`: the `config.json` of every reference run equals what this repository resolves for the same task, arm, seed and budget |
+| `configs/test_configs.py` | `scripts/train.sh` produces the reference argv token for token for 32 cells x 2 budgets, with the reference run name, wandb group and environment; the paper's configs train the value model by TD only; `VALUE_INIT` changes exactly the value-model flags; bad inputs are refused; the run lists are complete; the DICE-RL trainer resolves the argv to the reference configuration key by key, and the dry run prints the same; `scripts/env.sh` keeps to its own checkout; the table of `scripts/fetch_assets.py` targets the paths the configs name; `scripts/smoke_train.sh` launches the campaign cell with only its budget changed | DSRL configuration key by key (`DSRL_ROOT`); `test_installed_assets`: every prior resolves to the reference checkpoint, every world model and V directory a campaign cell names exists, every task has its state scaler; it also lists what is not built yet (pixel caches, dataset videos) | `LEGACY_RUNS`: the `config.json` of every reference run equals what this repository resolves for the same task, arm, seed and budget |
 | `rl/test_source_parity.py` | the package holds exactly the ported files; no file but `legacy.py` spells the method's old name; every allow-listed hunk has a reason | | `LIVE_TREE`: the normalised diff of every ported file against the research tree equals the allow-list, hunk for hunk |
 | `rl/test_legacy.py` | rename tables cover this tree; `upgrade_config`, `upgrade_checkpoint`, `sidecar`, `remap_asset_path` (a missing explicit override is an error) and the converter CLI on synthetic inputs; `refuse_unconverted_*` and that `train_online --resume`, `--dvd-dynamics-init` and `dsrl_mimicgen --resume` call them before loading anything | | `LIVE_TREE`: the tables equal a mechanical derivation from both trees. `LEGACY_RUNS`: every real `config.json` upgrades and is accepted unchanged in value; stored asset paths resolve under the roots to the same files; one real DICE-RL checkpoint and real DSRL weights load, and the trainer's guard refuses the unconverted DICE-RL checkpoint |
 | `rl/test_cpu_parity.py` | | | `LIVE_TREE` + `CKPT_ROOT`: readout, V ensemble and world model give bit-identical fp32 outputs on CPU under both trees, for every V directory and world model found |

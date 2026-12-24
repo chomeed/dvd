@@ -25,7 +25,7 @@
 # What it needs: the task's assets, including its pixel cache (python tests/configs/test_configs.py lists what is
 # missing); for DSRL the demo store, which the first DSRL run of a task builds in about 20 min and later runs reuse;
 # for configs/extras/*_distill.sh the task's RoboMeter server. Memory at start-up is the run's own, not smaller (an
-# estimated 31-46 GiB of RAM for DICE-RL + DVD and 23-37 GiB for DICE-RL + Direct-Q; GPU memory as in docs/INSTALL.md).
+# estimated 31-46 GiB of RAM for DICE-RL + DVD and 23-37 GiB for DICE-RL + Direct-Q; GPU memory as in environment.md).
 # About 1 GB of disk.
 #
 # Environment: G=<gpu>; VALUE_INIT; SEED; SMOKE_STEPS, SMOKE_SAVE, SMOKE_EVAL_EPISODES, SMOKE_WARMUP_CHUNKS;

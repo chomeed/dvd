@@ -24,7 +24,7 @@ and the value model see other images than they were trained on (envs/maniskill3/
                horizon
 
 mani_skill and sapien are imported inside the functions: this module imports in the main environment, and the
-MimicGen tasks never need the ManiSkill3 environment (docs/INSTALL.md).
+MimicGen tasks never need the ManiSkill3 environment (README.md, "Reproduce: ManiSkill3").
 
 Provenance: the paper's LiftPegUpright runs used this package unmodified plus a hook module that installed exactly
 these three things at interpreter start (reference/maniskill3/ms_dsrl_patch.py, ms_dicerl_hooks.py and ms_env.py are

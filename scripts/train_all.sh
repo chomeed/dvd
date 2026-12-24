@@ -18,7 +18,7 @@
 # run directory; 1 = at least one line failed, was malformed or was skipped for a missing RoboMeter server.
 #
 # This is a plain sequential runner: it does not watch memory, disk or other users of the GPU. Start one per GPU, and
-# read docs/INSTALL.md for what one run needs. DICE-RL checkpoints are scored by scripts/eval_all.sh (it can run
+# read environment.md for what one run needs. DICE-RL checkpoints are scored by scripts/eval_all.sh (it can run
 # alongside); DSRL runs score their own checkpoints.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

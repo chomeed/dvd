@@ -8,7 +8,7 @@
 # (bash scripts/robometer_teacher.sh start TASK); a run whose log shows "[rm-distill] DISABLED" lost it and trained
 # on with TD only. --value-distill-every counts updates: hammer_cleanup_d1 updates once per chunk and so distils about
 # four times more often per env step than the other tasks. Reference runs exist for the four MimicGen tasks
-# (docs/EXTRAS.md).
+# (configs/README.md).
 
 MODULE=online_rl_mimicgen.train_online
 source "$(dirname "${BASH_SOURCE[0]}")/../tasks.sh"

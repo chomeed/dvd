@@ -4,7 +4,7 @@
 #
 #   bash scripts/fetch_assets.sh [--task TASK ...] [--tier eval|train|offline] [--with refined,robometer] [--dry-run | --check]
 #
-# = scripts/fetch_assets.py (its --help is the full description; docs/ASSETS.md the table of what goes where) with the
+# = scripts/fetch_assets.py (its --help is the full description; README.md, "Models and data", the table of what goes where) with the
 # roots of scripts/env.sh. This command exists to download, so the offline switches are cleared for it alone: an
 # HF_OFFLINE=1 exported in the shell stays in force for everything else.
 set -euo pipefail

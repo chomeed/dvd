@@ -3,6 +3,25 @@
 A guide to this repository for a coding agent or engineer who has never seen the project: what the code does, where
 everything is, how to reproduce the results on another machine, and which traps are already known.
 
+> **Layout of 2026-12-24 (branch `clean-release`).** The entry points, config files and the source of the models
+> were renamed for the release; `README.md` is authoritative for commands. This guide was written for the earlier
+> layout and has not been rewritten yet: its method, provenance, trap and resource sections still hold, and where
+> it names one of the things in the left column, read the right column.
+>
+> | this guide says | today |
+> |---|---|
+> | `bash scripts/run.sh configs/<method>/<arm>.sh TASK SEED [STEPS]` | `bash scripts/train.sh METHOD EVALUATOR TASK SEED [STEPS]` (`dicerl`/`dsrl`, `dvd`/`q`), or `--config FILE TASK SEED [STEPS]` |
+> | `configs/dice_rl/dvd.sh` (with `DISTILL=tdonly`), `configs/dice_rl/q.sh` | `configs/dicerl/dvd.sh`, `configs/dicerl/q.sh`. DICE-RL + DVD is TD only on every task, as in the paper; there is no `DISTILL` switch |
+> | `configs/dice_rl/dvd.sh` with `DISTILL=tddistill`, `configs/dsrl/oursdist.sh` | `configs/extras/dicerl_dvd_distill.sh`, `configs/extras/dsrl_dvd_distill.sh` (not used in the paper) |
+> | `configs/dsrl/ours.sh`, `oursmc.sh`, `randv.sh` | `configs/dsrl/dvd.sh`, with `VALUE_INIT=mc` and `VALUE_INIT=random`; `VALUE_INIT` also works for `configs/dicerl/dvd.sh` |
+> | `scripts/run_campaign.sh`, `configs/campaign/*.txt` | `scripts/train_all.sh`, `configs/runs/*.txt` (the paper's runs; all seeds at 600k) |
+> | `scripts/eval_loop.sh`, `scripts/eval_dsrl.sh` | `scripts/eval_all.sh`; `scripts/eval.sh CHECKPOINT` for one DICE-RL or DSRL checkpoint, `scripts/eval.sh --base-policy TASK` |
+> | run names `dicerl-dvd_<task>_dpinitvtd_tdonly_600k_s43`, `dsrl-na-dvd1.0_<task>_..._s43` | `<method>_<evaluator>_<task>_600k_s<seed>`; the old names are those of the reference runs and of the golden files |
+> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: every model comes from the public repository `SRL-shared/dvd`, including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. Only the demo datasets and the offline tier still come from `$HF_NAMESPACE` |
+> | four tasks | five: `lift_peg` (ManiSkill3 LiftPegUpright) is a task of `rl/online_rl_mimicgen/maniskill.py`; `reference/maniskill3/` holds what the reference runs used |
+> | "campaign", "cell", "arm", "prior", "world model", "V", "Q" | the paper's runs; method x evaluator x task; evaluator or variant; base policy; dynamics model; value model; Direct-Q |
+> | 70 allow-listed hunks; 49 pass / 31 skip, 79 pass / 1 skip | 73 hunks; the totals of the last run are in `tests/README.md` |
+
 The repository holds the code of one experiment campaign: online reinforcement learning (RL) that improves a frozen
 robot policy on four simulated MimicGen manipulation tasks. The method under test is called **DVD**: the actor is
 trained by ascending `gamma^8 * V(f(s, a))`, a value function V applied to what a world model f predicts the camera

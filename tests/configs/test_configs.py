@@ -539,7 +539,7 @@ def test_installed_assets():
                                f"it was built from another dataset; remove it and rebuild")
     for line in later:
         print(f"    NOT READY FOR TRAINING  {line}")
-    hints = ["bash scripts/fetch_assets.sh --tier eval   (docs/ASSETS.md)"] if missing else []
+    hints = ["bash scripts/fetch_assets.sh --tier eval   (README.md, Models and data)"] if missing else []
     assert not missing, (f"{len(missing)} asset(s) MISSING or wrong:\n  " + "\n  ".join(missing)
                          + "".join(f"\n  hint: {hint}" for hint in hints))
     print(f"    priors, world models and V directories of all {sum(c.campaign for c in CELLS)} campaign cells, and the state "
