@@ -5,7 +5,25 @@ Setup that produced the public datasets `chomeed/maniskill3_lift_peg_upright_224
 https://huggingface.co/collections/chomeed/maniskill3-6aefe84ee68b1425f0bab0e1. Use the same settings for prior
 evaluation and rollouts, or the prior sees different images than it was trained on.
 
-## 1. Conda environment (separate from the main `dvd` env)
+## 0. Running the paper's LiftPegUpright experiments
+
+Online RL on LiftPegUpright is the task `lift_peg` of this repository: `bash scripts/train.sh dicerl|dsrl dvd|q lift_peg SEED`
+(top-level `README.md`, "Reproduce: ManiSkill3"). Its simulator set-up, gym wrapper and task sentence are
+`rl/online_rl_mimicgen/maniskill.py`, which builds exactly the environment of sections 4 to 6 below.
+
+- **Environment for RL:** the main environment plus ManiSkill3, in one environment of its own:
+  `pip install --no-deps -r requirements.txt -r requirements-maniskill3.txt` (mani_skill 3.0.0b15, sapien 3.0.0b1; the
+  pins of the reference LiftPegUpright runs). This is not the environment of section 1, which made the datasets with
+  mani_skill 3.0.1 / sapien 3.0.3. Measured on the reference machine between the two: camera images within about
+  3/255 of the stored frames, `observation.state` exact.
+- **Rendering:** section 2; copy `env.sh.example` to `env.sh`, edit it and source it in every shell.
+- **Episode limit:** 400 steps, set by the wrapper. The base policy is fed the dataset's task sentence.
+- PegInsertionSide-v1 has a public dataset (below) but is not part of the paper, and this repository defines no RL
+  task for it. `reference/maniskill3/` holds the files of the reference runs, which knew both tasks.
+
+Sections 1 and 3 describe how the demonstration datasets were made; you only need them to rebuild a dataset.
+
+## 1. Conda environment for building the datasets (separate from the main `dvd` env)
 
 ManiSkill3 pins its own sapien / torch; never install it into the main environment.
 
@@ -21,7 +39,7 @@ The dataset converter itself runs in the main environment (LeRobot 0.6.2); the t
 ## 2. GPU rendering (Vulkan)
 
 SAPIEN renders cameras through Vulkan. In containers the NVIDIA user-space driver libraries are often not in the
-system library path. Source `env.sh.example` (edit the paths) in every shell that runs ManiSkill:
+system library path. Copy `env.sh.example` to `env.sh`, edit the paths and source it in every shell that runs ManiSkill:
 
 - `VK_ICD_FILENAMES` must point at an ICD json whose `library_path` is the driver's `libGLX_nvidia.so.0`.
 - `LD_LIBRARY_PATH` must contain the driver user-space libs (incl. `libnvidia-rtcore`, `libnvoptix` for ray tracing).

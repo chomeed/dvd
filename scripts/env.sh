@@ -24,7 +24,7 @@
 #                    first CUDA device (robosuite refuses an EGL device that is not a visible CUDA device)
 #   HF_OFFLINE       1 = HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1, as in every reference run; needs the base models
 #                    (environment.md) in the Hugging Face cache already                                           [unset]
-#   HF_NAMESPACE     Hugging Face account that hosts the datasets and checkpoints; read by scripts/fetch_assets.py
+#   HF_NAMESPACE     Hugging Face account that hosts the DATASET repositories (the models are in SRL-shared/dvd); read by scripts/fetch_assets.py
 #                    and robometer/finetune/train_lora.sh (environment.md, section 5)                        [chomeed]
 #   WANDB_PROJECT    [dvd]        WANDB_MODE   [offline]   (the reference campaign logged online to post_iclr2027)
 # Fixed here (the code reads them at import; a different value silently changes shapes or rendering)
@@ -34,10 +34,10 @@
 #   PIXEL_CACHE      DICE-RL: the demo pixel cache FILE  [$CACHE_ROOT/pixel_cache/pixel_cache_mimicgen_<task>_224x224_224.npy]
 #   PIXEL_CACHE_DIR  DSRL: the DIRECTORY holding those files                     [$CACHE_ROOT/pixel_cache]
 #   DSRL_DEMO_CACHE  DSRL: pre-encoded demo stores                               [$CACHE_ROOT/dsrl_demo_store]
-#   PYTORCH_CUDA_ALLOC_CONF   exported by configs/dice_rl/dvd.sh only (expandable_segments:True), as in the reference
+#   PYTORCH_CUDA_ALLOC_CONF   exported by the DICE-RL + DVD configs only (expandable_segments:True), as in the reference
 #   WANDB_RUN_GROUP  overrides the wandb group a config chooses
-#   TRAIN_ONLINE_DRYRUN, RUN_PRINT_ARGV, DISTILL   scripts/run.sh
-#   EVAL_BON16, EVAL_ARGS, MIN_AGE, MAX_TRIES      scripts/eval_loop.sh
+#   TRAIN_ONLINE_DRYRUN, RUN_PRINT_ARGV, VALUE_INIT   scripts/train.sh
+#   EVAL_BON16, EVAL_ARGS, MIN_AGE, MAX_TRIES      scripts/eval_all.sh
 #   DATASET, OUT     python -m online_rl_mimicgen.pixel_cache (scripts/build_pixel_cache.sh TASK sets both)
 #   SMOKE_STEPS, SMOKE_SAVE, SMOKE_EVAL_EPISODES, SMOKE_WARMUP_CHUNKS   scripts/smoke_train.sh (SMOKE_STEPS also prior/train_prior.sh)
 #   HF_DATASETS_CACHE   prior/train_prior.sh STAGE=train: the datasets library's Arrow cache [$CACHE_ROOT/hf_datasets]

@@ -2,7 +2,7 @@
 # Best-of-16 evaluation of every saved checkpoint of DICE-RL runs. (DSRL runs evaluate their own checkpoints while
 # they train: --async-eval-episodes 100 in configs/dsrl/_common.sh.)
 #
-#   bash scripts/eval_loop.sh GPU [--watch SECONDS] [RUN ...]
+#   bash scripts/eval_all.sh GPU [--watch SECONDS] [RUN ...]
 #
 #   GPU       index of the GPU that evaluates (an eval needs about 12 GiB of GPU memory)
 #   RUN       run directories, or run names below $RUNS_ROOT; default: every DICE-RL run in $RUNS_ROOT
@@ -14,8 +14,8 @@
 #
 #   python eval/eval_bon16.py --ckpt <run>/checkpoints/<step>.pt --episodes 100 --out <run>/evals/<step>.json
 #
-# i.e. the protocol of every DICE-RL number: 100 episodes, env seeds 10000-10099, best of 16 prior draws ranked by the
-# run's own critic (gamma^8 V(f) for DVD, min-Q for Q), deterministic residual. Output of an eval: <run>/evals/<step>.log.
+# i.e. the protocol of every DICE-RL number: 100 episodes, env seeds 10000-10099, best of 16 base-policy samples ranked
+# by the run's own evaluator (gamma^8 V(f) for DVD, min-Q for Direct-Q), deterministic residual. Output of an eval: <run>/evals/<step>.log.
 # Rules, as in the reference eval daemon:
 #   - an eval counts only if its JSON is NEWER than the checkpoint file
 #   - a checkpoint younger than MIN_AGE seconds [300] waits for the next pass (it may still be being written)

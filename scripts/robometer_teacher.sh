@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The RoboMeter teacher of a task: the process that scores episodes for online V distillation (TD + distill cells:
-# configs/dice_rl/dvd.sh with DISTILL=tddistill, configs/dsrl/oursdist.sh). Trainer and teacher exchange frames and
+# The RoboMeter server of a task: the process that scores episodes for online distillation into the value model
+# (configs/extras/*_distill.sh only; the paper's runs do not use it). Trainer and teacher exchange frames and
 # scores through the spool directory $SPOOL_ROOT/<task>; the teacher runs in RoboMeter's own Python 3.10 environment.
 #
 #   bash scripts/robometer_teacher.sh start TASK     # serve in the foreground (about 11 GiB of GPU memory); G=<gpu> pins it
@@ -8,7 +8,7 @@
 #   bash scripts/robometer_teacher.sh show  TASK     # print the server command (LoRA, spool, instruction sentence)
 #
 # `start` and `show` are robometer/serve.sh for the task's online teacher (SPOOL=<task>); robometer/teachers.sh says
-# which LoRA that is and where it is read from. `check` is what scripts/run_campaign.sh asks before a distilling run.
+# which LoRA that is and where it is read from. `check` is what scripts/train_all.sh asks before a distilling run.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 [ $# -eq 2 ] || { sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }

@@ -77,6 +77,9 @@ esac
 TASK=${TASK:?set TASK=square_d0|square_d1|threading_d0|hammer_cleanup_d1}
 STAGE=${STAGE:?set STAGE=data|train|install}
 source "$ROOT/configs/tasks.sh"                 # validates TASK; sets PRIOR, PRIOR_DIR and DEMO_DATASET
+if [ "$SIM" != mimicgen ]; then
+  echo "prior/train_prior.sh holds the recipes of the four MimicGen base policies; $TASK has none here (its released base policy: scripts/fetch_assets.sh)" >&2; exit 2
+fi
 case "$STAGE" in data|train|install) ;; *) echo "unknown STAGE '$STAGE' (data|train|install)" >&2; exit 2 ;; esac
 
 case "$TASK" in

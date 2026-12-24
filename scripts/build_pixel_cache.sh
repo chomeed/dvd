@@ -4,12 +4,12 @@
 #
 #   bash scripts/build_pixel_cache.sh TASK [--print]
 #
-#   TASK     square_d0 | square_d1 | threading_d0 | hammer_cleanup_d1
+#   TASK     square_d0 | square_d1 | threading_d0 | hammer_cleanup_d1 | lift_peg
 #   --print  show the command and the paths, build nothing
 #
-#   reads    $DATA_ROOT/mimicgen_<task>_224x224/            (the whole dataset: scripts/fetch_assets.py --tier train)
-#   writes   $CACHE_ROOT/pixel_cache/pixel_cache_mimicgen_<task>_224x224_224.npy
-#            46.2 GB square_d0, 45.9 GB square_d1, 67.6 GB threading_d0, 86.4 GB hammer_cleanup_d1 (246 GB for all four)
+#   reads    the task's demo dataset under $DATA_ROOT        (the whole dataset: bash scripts/fetch_assets.sh --task TASK)
+#   writes   $CACHE_ROOT/pixel_cache/pixel_cache_<dataset name>_224.npy
+#            46.2 GB square_d0, 45.9 GB square_d1, 67.6 GB threading_d0, 86.4 GB hammer_cleanup_d1, 61.7 GB lift_peg
 #
 # = DATASET=<dataset> OUT=<file> python -m online_rl_mimicgen.pixel_cache with the two paths of configs/tasks.sh, and
 # three guards the module does not have:
@@ -39,7 +39,7 @@ if [ -n "$PRINT" ]; then
 fi
 for need in meta/info.json data videos/observation.images.agentview videos/observation.images.eye_in_hand; do
   [ -e "$DEMO_DATASET/$need" ] || {
-    echo "$DEMO_DATASET/$need is missing: download the whole demo dataset first (python scripts/fetch_assets.py --tier train --task $TASK --only dataset)" >&2
+    echo "$DEMO_DATASET/$need is missing: download the whole demo dataset first (bash scripts/fetch_assets.sh --task $TASK --only dataset)" >&2
     exit 1; }
 done
 require_this_tree

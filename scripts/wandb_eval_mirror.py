@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mirror the DICE-RL best-of-16 checkpoint evals to wandb, comparable with the DSRL runs' in-run evals.
 
-DICE-RL runs train with their in-loop eval off; scripts/eval_loop.sh evaluates every 50k checkpoint afterwards and
+DICE-RL runs train with their in-loop eval off; scripts/eval_all.sh evaluates every 50k checkpoint afterwards and
 writes <run>/evals/<step>.json, which never reaches wandb. DSRL runs log their evals inside the training run as
   eval/env_steps, eval/success_rate (percent), eval/episodes, eval/avg_length, eval/avg_return   (x axis: eval/env_steps).
 This script logs the SAME keys, same scale and same x axis for every DICE-RL run, so one wandb chart of

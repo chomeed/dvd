@@ -22,6 +22,7 @@ maps old names to new ones.
 | `maniskill3/` | what the LiftPegUpright (ManiSkill3) runs used on the training cluster, verbatim: the hook module loaded at interpreter start (`ms_dsrl_patch.py`, `ms_dicerl_hooks.py`, `sitecustomize.py`), the simulator set-up (`ms_env.py`), the launchers (`run_dsrl.sbatch`, `run_dicerl.sbatch`) and the best-of-16 evaluation job (`eval_dicerl.sbatch`, `eval_dicerl_bon16.py`) | `rl/online_rl_mimicgen/maniskill.py` is the hooks as ordinary code; `tests/configs/golden/maniskill3/` holds the configurations those runs logged |
 | `eval_env.sh` | the environment file every launcher and evaluator sourced | `scripts/env.sh` replaces it; `environment.md` explains each variable |
 | `results_2026-10-12.md` | success rates of the reference runs (48 DSRL, 21 DICE-RL so far) | the numbers to reproduce |
+| `results_2026-12-24.md` | final success of every reference run behind the paper's Table 6, per seed, as `scripts/results_table.py` prints it | the numbers to reproduce |
 | `critic_ood_study/` | the critic study (below) | not ported |
 
 `tests/configs/test_configs.py` checks that `launchers/launch_dicerl_ab.sh` and `launchers/launch_hammer_dsrl.sh`

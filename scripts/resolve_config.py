@@ -3,7 +3,7 @@
     python scripts/resolve_config.py MODULE [TRAINER ARGUMENT ...]        # prints "DRYRUN_CONFIG <json>"
     python scripts/resolve_config.py --help
 
-Used by scripts/run.sh and scripts/smoke_train.sh under TRAIN_ONLINE_DRYRUN=1 for the DSRL trainer, which has no dry
+Used by scripts/train.sh and scripts/smoke_train.sh under TRAIN_ONLINE_DRYRUN=1 for the DSRL trainer, which has no dry
 run of its own, and by tests/configs/test_configs.py for both trainers. It calls the trainers' own argument code and
 nothing else:
 
@@ -29,14 +29,14 @@ RL = Path(__file__).resolve().parents[1] / "rl"
 DICE_RL = "online_rl_mimicgen.train_online"
 DSRL = "online_rl_mimicgen.baselines.dsrl_dino"
 EPILOG = f"""modules:
-  {DICE_RL:<40}DICE-RL (configs/dice_rl/*.sh)
+  {DICE_RL:<40}DICE-RL (configs/dicerl/*.sh)
   {DSRL:<40}DSRL (configs/dsrl/*.sh)
 
 Everything after MODULE is handed to that trainer's parser unchanged (also --help, which then prints the trainer's
-own help). The usual way to get a cell's argv is scripts/run.sh:
+own help). The usual way to get a run's argv is scripts/train.sh:
 
-  RUN_PRINT_ARGV=1 bash scripts/run.sh configs/dsrl/ours.sh square_d0 43        # the argv, one token per line
-  TRAIN_ONLINE_DRYRUN=1 bash scripts/run.sh configs/dsrl/ours.sh square_d0 43   # this script on that argv
+  RUN_PRINT_ARGV=1 bash scripts/train.sh dsrl dvd square_d0 43        # the argv, one token per line
+  TRAIN_ONLINE_DRYRUN=1 bash scripts/train.sh dsrl dvd square_d0 43   # this script on that argv
 
 exit status: 0 and one "DRYRUN_CONFIG <json>" line on stdout; 2 on a usage error or an argv the trainer rejects.
 """
@@ -79,7 +79,7 @@ def main() -> None:
         epilog=EPILOG)
     parser.add_argument("module", metavar="MODULE", choices=(DICE_RL, DSRL), help="the trainer whose argument code is called")
     parser.add_argument("argv", metavar="TRAINER ARGUMENT", nargs=argparse.REMAINDER,
-                        help="the trainer's argv, exactly as scripts/run.sh would pass it")
+                        help="the trainer's argv, exactly as scripts/train.sh would pass it")
     args = parser.parse_args()
     print("DRYRUN_CONFIG " + json.dumps(resolve(args.module, args.argv), default=str), flush=True)
 
