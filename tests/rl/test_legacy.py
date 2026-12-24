@@ -555,6 +555,18 @@ def test_real_dsrl_configs():
           f"parsed back to identical values; {renamed_keys} keys renamed")
 
 
+def _same_asset(found: Path, stored: Path) -> bool:
+    """The same file or directory; or a directory whose files are all links to files of the stored one (what
+    scripts/fetch_assets.py --mirror builds, and what a download leaves minus README.md)."""
+    if found.resolve() == stored.resolve():
+        return True
+    if not (found.is_dir() and stored.is_dir()):
+        return False
+    mine = {p.relative_to(found): p.resolve() for p in found.rglob("*") if p.is_file()}
+    theirs = {p.relative_to(stored): p.resolve() for p in stored.rglob("*") if p.is_file()}
+    return bool(mine) and all(theirs.get(rel) == real for rel, real in mine.items())
+
+
 def test_real_asset_paths():
     """Stored prior / V / world-model paths of real configs, read as if on another machine, land on the same files.
 
@@ -576,7 +588,7 @@ def test_real_asset_paths():
             except FileNotFoundError:
                 absent[name] = absent.get(name, 0) + 1
                 continue
-            if found.resolve() == Path(stored).resolve():
+            if _same_asset(found, Path(stored)):
                 same_file[name] = same_file.get(name, 0) + 1
             else:
                 wrong.append(f"{run.name}: {name} {stored} -> {found}")

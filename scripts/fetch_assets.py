@@ -242,6 +242,9 @@ def table() -> list[Item]:
                         f"rm_scores/{task}/predictions.parquet", repo=f"v_dino_robometer_pred_progress_{task}",
                         revision=t["v_rev"], folder="data/predictions.parquet", mb=0.13, private=True,
                         note="target of the RoboMeter-progress fit, row set of the Monte Carlo fit"))
+        out.append(Item(offline, "dataset", task, "9-D state copy of the demo dataset (base-policy training only)", "build",
+                        "DATA_ROOT", f"{demo}_robotstate9",
+                        note=f"TASK={task} STAGE=data bash prior/train_prior.sh   (CPU, seconds; needs the whole demo dataset)"))
         out.append(Item(offline, "cache", task, "base-policy rollout frame cache", "build", "CACHE_ROOT",
                         f"wm_frames/{task}_frames_u8.npy", mb=t["frames_gb"] * 1000,
                         note=f"WS_TASK={task} python dinowm/build_cache.py   (about 30 s; needs both rollout datasets)"))

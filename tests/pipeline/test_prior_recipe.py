@@ -284,7 +284,7 @@ def test_release_steps_agree():
         assert rec["dataset"]["repo"] == f"mimicgen_{task}_224x224"
         ds = _printed(task, "data")[-1]
         built = [i for i in items if i.kind == "build" and i.root == "DATA_ROOT" and i.target == Path(ds).name and i.task == task]
-        assert len(built) == 1 and built[0].tiers == ("regenerate",) and built[0].group == "dataset", (task, built)
+        assert len(built) == 1 and built[0].tiers == ("offline",) and built[0].group == "dataset", (task, built)
         assert f"TASK={task} STAGE=data bash prior/train_prior.sh" in built[0].note, built[0].note
         whole = [i for i in items if i.task == task and i.kind == "repo" and i.target == f"mimicgen_{task}_224x224"]
         assert len(whole) == 1 and "train" in whole[0].tiers and whole[0].revision == rec["dataset"]["revision"], task

@@ -539,12 +539,7 @@ def test_installed_assets():
                                f"it was built from another dataset; remove it and rebuild")
     for line in later:
         print(f"    NOT READY FOR TRAINING  {line}")
-    hints = []                                   # the two assets no Hub repository holds (environment.md, section 5)
-    if any("square_d1_45k_statefix" in line for line in missing):
-        hints.append("the fixed square_d1 prior is made locally: python scripts/make_square_d1_statefix.py")
-    if any("v_dino_mc_return_" in line for line in missing):
-        hints.append("the Monte Carlo V directories (DSRL oursmc) are unpublished: TASK=<task> RECIPE=mc bash value/fit_v.sh "
-                     "refits an equivalent one")
+    hints = ["bash scripts/fetch_assets.sh --tier eval   (docs/ASSETS.md)"] if missing else []
     assert not missing, (f"{len(missing)} asset(s) MISSING or wrong:\n  " + "\n  ".join(missing)
                          + "".join(f"\n  hint: {hint}" for hint in hints))
     print(f"    priors, world models and V directories of all {sum(c.campaign for c in CELLS)} campaign cells, and the state "
@@ -584,8 +579,8 @@ def test_env_sh_keeps_its_own_checkout():
 
 
 def test_fetch_table_matches_configs():
-    """scripts/fetch_assets.py targets exactly the paths configs/tasks.sh, the golden configs, robometer/teachers.sh and
-    dinowm/common_ws.py name. No network: only the table is read."""
+    """scripts/fetch_assets.py targets exactly the paths configs/tasks.sh and the golden configs name, for the five
+    tasks, and takes every model from the one model repository. No network: only the table is read."""
     import re
     import fetch_assets
     box = Sandbox()
@@ -594,62 +589,57 @@ def test_fetch_table_matches_configs():
         items = fetch_assets.table()
         by_target = {}
         for item in items:
-            assert item.kind in ("repo", "folder", "file", "hf-cache", "derive", "build", "unpublished"), item
+            assert item.kind in ("repo", "folder", "file", "hf-cache", "build"), item
             assert item.group in fetch_assets.GROUPS and set(item.tiers) <= set(fetch_assets.TIERS), item
+            assert bool(item.tiers) != (item.group in fetch_assets.OPTIONAL), f"{item.what}: optional groups have no tier"
             assert ".." not in Path(item.target).parts and not item.target.startswith("/"), item
-            if item.kind in ("repo", "folder", "file", "hf-cache"):
+            if item.kind != "build" and item.repo != fetch_assets.MODEL_REPO:
                 assert re.fullmatch(r"[0-9a-f]{40}", item.revision), f"{item.what}: no recorded revision"
+            if item.group in ("base_policy", "value", "robometer", "refined") or (item.group == "dynamics" and "eval" in item.tiers):
+                assert item.repo == fetch_assets.MODEL_REPO and item.folder.startswith(fetch_assets.TASKS[item.task]["hub"] + "/"), item
             if item.root != "HF_CACHE" and item.target:
                 by_target.setdefault(str(box.roots[item.root] / item.target), []).append(item)
-        rollouts = dict(re.findall(r'"(\w+)": "(mimicgen_\w+_mtdit_flow_\w+)"', (REPO / "dinowm" / "common_ws.py").read_text()))
-        assert set(rollouts) == set(TASKS), rollouts
-        for task in TASKS:
+        assert set(fetch_assets.TASKS) == {*TASKS, *MANISKILL_TASKS}
+        for task in (*TASKS, *MANISKILL_TASKS):
             table = _tasks_table(task, roots)
-            step = fetch_assets.TASKS[task]["step"]
-            for cell in CELLS:                   # the prior checkpoint directory the reference configs resolved
-                if cell.task == task and cell.method == "dice_rl":
-                    want = golden(cell)["config"]["base_checkpoint"].replace("<CKPT_ROOT>", str(roots["CKPT_ROOT"]))
-                    assert want == f"{table['PRIOR_DIR']}/checkpoints/{step}/pretrained_model", (cell.id, want)
-            expect = {f"{table['PRIOR_DIR']}/checkpoints/{step}/pretrained_model": ("derive",) if task == "square_d1" else ("repo",),
-                      str(Path(table["WM_BASE"]).parent): ("folder",), str(Path(table["WM_CONT"]).parent): ("folder",),
-                      table["V_PV4"]: ("folder",), table["V_DSRL"]: ("folder",), table["V_MC"]: ("unpublished",),
-                      table["DEMO_DATASET"]: ("repo",), table["DEMO_DATASET"] + "/meta": ("folder",),
-                      table["PIXEL_CACHE_FILE"]: ("build",),
-                      f"{roots['DATA_ROOT']}/{rollouts[task]}_success": ("repo",),
-                      f"{roots['DATA_ROOT']}/{rollouts[task]}_failure": ("repo",),
-                      f"{roots['CKPT_ROOT']}/rm_scores/{task}/predictions.parquet": ("file",)}
+            t = fetch_assets.TASKS[task]
+            expect = {f"{table['PRIOR_DIR']}/checkpoints/{t['step']}/pretrained_model": ("folder",),
+                      table["WM_CONT"]: ("file",), table["V_PV4"]: ("folder",), table["V_DSRL"]: ("folder",),
+                      table["V_MC"]: ("folder",), table["DEMO_DATASET"]: ("repo",), table["DEMO_DATASET"] + "/meta": ("folder",),
+                      table["PIXEL_CACHE_FILE"]: ("build",)}
+            if t["wm_base_in_model_repo"]:
+                expect[table["WM_BASE"]] = ("file",)                     # a run loads it: from the model repository
+            elif task in TASKS:
+                expect[str(Path(table["WM_BASE"]).parent)] = ("folder",)   # value-model fits only: the offline tier
             for target, kinds in expect.items():
                 got = tuple(item.kind for item in by_target.get(target, []))
                 assert got == kinds, f"{task}: {target} is the target of {got or 'no item'}, expected {kinds}"
-            for name in ("WM_BASE", "WM_CONT"):  # the file the trainer opens is the file the folder holds
-                item = by_target[str(Path(table[name]).parent)][0]
-                assert Path(table[name]).name == f"wm_dinov2s14_{item.folder}.pt", (table[name], item.folder)
-            lora = subprocess.run(["bash", "-c", f'source "{REPO}/robometer/teachers.sh" && teacher {task} && echo "$TEACHER_LORA"'],
-                                  capture_output=True, text=True).stdout.strip()
-            assert tuple(i.repo for i in by_target[f"{roots['CKPT_ROOT']}/robometer/{lora}"]) == (lora,), (task, lora)
-        seg = subprocess.run(["bash", "-c", f'source "{REPO}/robometer/teachers.sh" && teacher square_d1_seg && echo "$TEACHER_LORA"'],
-                             capture_output=True, text=True).stdout.strip()
-        assert seg == fetch_assets.SEG_LORA["name"] and f"{roots['CKPT_ROOT']}/robometer/{seg}" in by_target
-        for cell in CELLS:                       # every asset a campaign cell names lies below a fetch target
-            if not cell.campaign:
-                continue
-            for key in ("value_model", "dino_wm_ckpt"):
-                value = golden(cell)["config"].get(key)
-                if value:
-                    path = Path(value.replace("<CKPT_ROOT>", str(roots["CKPT_ROOT"])))
-                    assert str(path) in by_target or str(path.parent) in by_target, f"{cell.id}: no fetch item for {key} {value}"
+        # every asset a run names is fetched by the eval tier
+        eval_targets = {str(box.roots[i.root] / i.target) for i in fetch_assets.select("eval", list(fetch_assets.TASKS), set(), set())
+                        if i.root != "HF_CACHE"}
+        configs = [(cell.id, golden(cell)["config"]) for cell in CELLS]
+        configs += [(f"{m} {e} {t}", maniskill_golden(m, e, t)["config"]) for m, e, t in MANISKILL_CELLS]
+        for name, config in configs:
+            for key in ("value_model", "dino_wm_ckpt", "base_checkpoint"):
+                if config.get(key):
+                    path = config[key].replace("<CKPT_ROOT>", str(roots["CKPT_ROOT"]))
+                    assert path in eval_targets, f"{name}: the eval tier fetches nothing to {key} {config[key]}"
         for tier, more in zip(fetch_assets.TIERS, fetch_assets.TIERS[1:]):
-            smaller = {(i.root, i.target) for i in fetch_assets.select(tier, list(TASKS), set(), set()) if i.what != "demo dataset, meta/ only"}
-            assert smaller <= {(i.root, i.target) for i in fetch_assets.select(more, list(TASKS), set(), set())}, (tier, more)
+            smaller = {(i.root, i.target) for i in fetch_assets.select(tier, list(fetch_assets.TASKS), set(), set()) if i.what != "demo dataset, meta/ only"}
+            assert smaller <= {(i.root, i.target) for i in fetch_assets.select(more, list(fetch_assets.TASKS), set(), set())}, (tier, more)
+        plain = fetch_assets.select("offline", list(fetch_assets.TASKS), set(), set())
+        assert not [i for i in plain if i.group in fetch_assets.OPTIONAL], "optional groups must need --with"
+        refined = [i for i in fetch_assets.select("eval", ["square_d0"], set(), set(), {"refined"}) if i.group == "refined"]
+        assert len(refined) == 12 and all(i.target.startswith("refined_policies/mimicgen/square_d0/") for i in refined), refined
         saved = os.environ.pop("HF_NAMESPACE", None)
         try:
             assert re.fullmatch(r"[\w.-]+", fetch_assets.default_namespace())
         finally:
             if saved is not None:
                 os.environ["HF_NAMESPACE"] = saved
-        counts = {kind: sum(i.kind == kind for i in items) for kind in ("repo", "folder", "file", "hf-cache", "derive", "build", "unpublished")}
+        counts = {kind: sum(i.kind == kind for i in items) for kind in ("repo", "folder", "file", "hf-cache", "build")}
         print(f"    {len(items)} items ({', '.join(f'{n} {k}' for k, n in counts.items())}): every path of configs/tasks.sh is the "
-              f"target of exactly one of them per tier")
+              f"target of exactly one of them per tier; models from {fetch_assets.MODEL_REPO}")
     finally:
         box.close()
 
