@@ -64,7 +64,7 @@ case $CKPT in
   *.zip)
     CONFIG=()
     case " ${ARGS[*]-} " in *" --config "*) ;; *) CONFIG=(--config "$RUN/config.json") ;; esac
-    exec python -m online_rl_mimicgen.baselines.eval_dsrl_ckpt --ckpt "$CKPT" --out "$OUT" "${CONFIG[@]}" ${ARGS[@]+"${ARGS[@]}"} ;;
+    exec python -m online_rl_mimicgen.baselines.eval_dsrl_ckpt --ckpt "$CKPT" --out "$OUT" ${CONFIG[@]+"${CONFIG[@]}"} ${ARGS[@]+"${ARGS[@]}"} ;;
   *)
     echo "$CKPT: expected a DICE-RL checkpoint (.pt) or a DSRL checkpoint (.zip)" >&2; exit 2 ;;
 esac

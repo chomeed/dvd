@@ -20,6 +20,7 @@ everything is, how to reproduce the results on another machine, and which traps 
 > | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: every model comes from the public repository `SRL-shared/dvd`, including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. Only the demo datasets and the offline tier still come from `$HF_NAMESPACE` |
 > | four tasks | five: `lift_peg` (ManiSkill3 LiftPegUpright) is a task of `rl/online_rl_mimicgen/maniskill.py`; `reference/maniskill3/` holds what the reference runs used |
 > | "campaign", "cell", "arm", "prior", "world model", "V", "Q" | the paper's runs; method x evaluator x task; evaluator or variant; base policy; dynamics model; value model; Direct-Q |
+> | `envs/robotwin/` | `reference/robotwin_setup/` (RoboTwin is not part of the paper) |
 > | 70 allow-listed hunks; 49 pass / 31 skip, 79 pass / 1 skip | 73 hunks; the totals of the last run are in `tests/README.md` |
 
 The repository holds the code of one experiment campaign: online reinforcement learning (RL) that improves a frozen
