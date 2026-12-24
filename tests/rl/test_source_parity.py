@@ -30,8 +30,9 @@ import _util
 ALLOWLIST = Path(__file__).with_name("source_parity_allowlist.json")
 # new file (relative to rl/online_rl_mimicgen) -> live file (relative to LIVE_TREE) when the name or place changed
 MOVED = {"dvd_term.py": "0811/svg_term.py", "dino_dvd.py": "online_rl_mimicgen/dino_svg.py"}
-# files with no live counterpart
-NEW_ONLY = {"legacy.py"}
+# files with no live counterpart: the old-name layer, and the ManiSkill3 task (in the reference runs it was a hook
+# module outside the package, kept verbatim under reference/maniskill3/)
+NEW_ONLY = {"legacy.py", "maniskill.py"}
 # the only file allowed to spell the old name
 OLD_NAME_FILES = {"legacy.py"}
 
@@ -81,7 +82,7 @@ def show(rel: str, hunk: dict) -> str:
 
 
 def test_file_set():
-    """The package holds exactly the ported files plus the legacy layer; nothing slipped in or out."""
+    """The package holds exactly the ported files plus the two new-only modules; nothing slipped in or out."""
     files = new_files()
     allow = json.loads(ALLOWLIST.read_text())["files"]
     ported = [rel for rel in files if rel not in NEW_ONLY]

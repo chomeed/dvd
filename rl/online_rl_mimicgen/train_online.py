@@ -44,6 +44,7 @@ from .common import (
     set_seed,
     soft_update,
 )
+from . import maniskill
 from .critical import CODE_TYPES, TYPE_CODES, OnlineAnnotator, StateAnnotator
 from .expert import load_successful_expert_buffer
 from .value_model import DualValue, DuelingCritic, RunningStats, ValueEnsemble
@@ -53,6 +54,10 @@ def make_env(task: str, horizon: int | None = None, reward_shaping: bool = False
              insertion: dict | None = None, holder_sigma: float = 0.0,
              fixed_goal: bool = False, fixed_goal_rot: bool = False,
              full_fixed: bool = False, jitter_goal_m: float = 0.0):
+    if task in maniskill.SPECS:
+        return maniskill.make_env(task, horizon, reward_shaping=reward_shaping, insertion=insertion,
+                                  holder_sigma=holder_sigma, fixed_goal=fixed_goal, fixed_goal_rot=fixed_goal_rot,
+                                  full_fixed=full_fixed, jitter_goal_m=jitter_goal_m)
     from lerobot_env_mimicgen.environment import MimicGenGymEnv, normalize_task
 
     spec = normalize_task(task)
@@ -2914,6 +2919,8 @@ def check_dino_config(config: TrainConfig) -> None:
 
 
         _want = f"mimicgen_{config.task}_224x224_dinowm"
+        if config.task in maniskill.SPECS:
+            _want = maniskill.wm_folder_prefix(config.task)
         if _want not in str(getattr(config, "dino_wm_ckpt", "") or ""):
             raise ValueError(
                 f"the DINO-WM checkpoint {getattr(config, 'dino_wm_ckpt', None) or 'mimicgen_threading_d0_224x224_dinowm (default)'} "

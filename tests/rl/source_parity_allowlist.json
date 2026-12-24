@@ -204,7 +204,7 @@
   ],
   "common.py": [
    {
-    "why": "path independence and task table: ASSET_ROOT / DATA_ROOT / CKPT_ROOT / CACHE_ROOT replace the research machine's root; TASKS keeps the four paper tasks (coffee_d0, mugcleanup_d0, three_piece_assembly_d0 dropped) with dataset_root = $DATA_ROOT/mimicgen_<task>_224x224 and the _statefix priors the campaign uses as defaults (only read when --base-output is omitted)",
+    "why": "path independence and task table: ASSET_ROOT / DATA_ROOT / CKPT_ROOT / CACHE_ROOT replace the research machine's root; TASKS keeps the four MimicGen tasks of the paper (coffee_d0, mugcleanup_d0, three_piece_assembly_d0 dropped) with dataset_root = $DATA_ROOT/mimicgen_<task>_224x224 and the _statefix priors the paper's runs use as defaults (only read when --base-output is omitted). ManiSkill3 LiftPegUpright (task lift_peg), 2026-12-24: TASKS also gets the record of maniskill.task_records() (demo dataset, base policy, state width 9, horizon 400). In the reference LiftPegUpright runs the same record was added at interpreter start by a hook module outside the package (reference/maniskill3/ms_dsrl_patch.py, apply()); the four MimicGen records are unchanged",
     "live_lines": 2,
     "live_sha256": "deeebe75ff5cf558d298b99f9811eec4ef9fb19e4c2083c862f1dc72faaf6369",
     "new": [
@@ -212,7 +212,9 @@
      "DATA_ROOT = Path(os.environ.get('DATA_ROOT', _ASSETS / 'datasets'))",
      "CKPT_ROOT = Path(os.environ.get('CKPT_ROOT', _ASSETS / 'checkpoints'))",
      "CACHE_ROOT = Path(os.environ.get('CACHE_ROOT', _ASSETS / 'cache'))",
-     "TASKS = {'hammer_cleanup_d1': {'dataset_root': DATA_ROOT / 'mimicgen_hammer_cleanup_d1_224x224', 'il_output': CKPT_ROOT / 'priors/hammer_cleanup_d1_35k_statefix', 'state_dim': 37, 'horizon': 500}, 'threading_d0': {'dataset_root': DATA_ROOT / 'mimicgen_threading_d0_224x224', 'il_output': CKPT_ROOT / 'priors/threading_d0_55k_statefix', 'state_dim': 37, 'horizon': 400}, 'square_d1': {'dataset_root': DATA_ROOT / 'mimicgen_square_d1_224x224', 'il_output': CKPT_ROOT / 'priors/square_d1_45k_statefix', 'state_dim': 26, 'horizon': 400}, 'square_d0': {'dataset_root': DATA_ROOT / 'mimicgen_square_d0_224x224', 'il_output': CKPT_ROOT / 'priors/square_d0_40k_rs9', 'state_dim': 23, 'horizon': 400}}"
+     "TASKS = {'hammer_cleanup_d1': {'dataset_root': DATA_ROOT / 'mimicgen_hammer_cleanup_d1_224x224', 'il_output': CKPT_ROOT / 'priors/hammer_cleanup_d1_35k_statefix', 'state_dim': 37, 'horizon': 500}, 'threading_d0': {'dataset_root': DATA_ROOT / 'mimicgen_threading_d0_224x224', 'il_output': CKPT_ROOT / 'priors/threading_d0_55k_statefix', 'state_dim': 37, 'horizon': 400}, 'square_d1': {'dataset_root': DATA_ROOT / 'mimicgen_square_d1_224x224', 'il_output': CKPT_ROOT / 'priors/square_d1_45k_statefix', 'state_dim': 26, 'horizon': 400}, 'square_d0': {'dataset_root': DATA_ROOT / 'mimicgen_square_d0_224x224', 'il_output': CKPT_ROOT / 'priors/square_d0_40k_rs9', 'state_dim': 23, 'horizon': 400}}",
+     "from . import maniskill",
+     "TASKS.update(maniskill.task_records(DATA_ROOT, CKPT_ROOT))"
     ]
    },
    {
@@ -221,6 +223,14 @@
     "live_sha256": "d4e06c004b14c93f0f20fa42f72a6aa52230ce83fcb4cdc7dd785442ec32603d",
     "new": [
      "                print(f'[StateScaler] {name}: quantiles collapsed on dims {self.degenerate_dims}; using min/max there. Consider repairing meta/stats.json.', flush=True)"
+    ]
+   },
+   {
+    "why": "ManiSkill3 LiftPegUpright (task lift_peg), 2026-12-24: for that task FrozenPolicyPrior takes maniskill.env_config(task), a MimicGen env config whose .task is the sentence the base policy was trained with, as the reference runs' hook did by replacing lerobot_env_mimicgen.MimicGenEnvConfig (reference/maniskill3/ms_dsrl_patch.py, env_config). Every MimicGen task takes MimicGenEnvConfig(task=task) as before",
+    "live_lines": 1,
+    "live_sha256": "b04b3eb0d92dcccae9850f97114a25d96264d74d0fb49119c53f573fac28c1fe",
+    "new": [
+     "        self.env_cfg = maniskill.env_config(task) if task in maniskill.SPECS else MimicGenEnvConfig(task=task)"
     ]
    },
    {
@@ -407,11 +417,12 @@
   "robometer_distill.py": [],
   "train_online.py": [
    {
-    "why": "path independence: CACHE_ROOT is imported instead of the research machine's WORKSPACE root",
+    "why": "path independence: CACHE_ROOT is imported instead of the research machine's WORKSPACE root. ManiSkill3 LiftPegUpright (task lift_peg), 2026-12-24: the module maniskill is imported (it imports no simulator at module scope)",
     "live_lines": 1,
     "live_sha256": "1ca89ad38d0cafb35e56f627e0ee3ea7808dc36c996d7d856fbe866e7f866e86",
     "new": [
-     "from .common import CACHE_ROOT, GOAL_RELATIVE_MAPS, TASKS, CriticEnsemble, FrozenPolicyPrior, GoalRelativeScaler, ReplayBuffer, ResidualActor, StateScaler, TrainConfig, check_state_repr, concat_batches, fill_mc_return, fill_episode_len, fill_nstep, find_latest_checkpoint, save_checkpoint, save_video, set_seed, soft_update"
+     "from .common import CACHE_ROOT, GOAL_RELATIVE_MAPS, TASKS, CriticEnsemble, FrozenPolicyPrior, GoalRelativeScaler, ReplayBuffer, ResidualActor, StateScaler, TrainConfig, check_state_repr, concat_batches, fill_mc_return, fill_episode_len, fill_nstep, find_latest_checkpoint, save_checkpoint, save_video, set_seed, soft_update",
+     "from . import maniskill"
     ]
    },
    {
@@ -419,6 +430,24 @@
     "live_lines": 2,
     "live_sha256": "cd4c5978fc3a02118691972752daebabb1751c0d56f6d71733f9531d38ec71e7",
     "new": []
+   },
+   {
+    "why": "ManiSkill3 LiftPegUpright (task lift_peg), 2026-12-24: make_env returns maniskill.make_env(...) for that task, which builds the ManiSkillGymEnv of the reference runs' hooks and refuses every environment variant (reference/maniskill3/ms_dsrl_patch.py make_env, ms_dicerl_hooks.py). The branch is taken before anything else runs; for every MimicGen task the function body is unchanged",
+    "live_lines": 0,
+    "live_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "new": [
+     "    if task in maniskill.SPECS:",
+     "        return maniskill.make_env(task, horizon, reward_shaping=reward_shaping, insertion=insertion, holder_sigma=holder_sigma, fixed_goal=fixed_goal, fixed_goal_rot=fixed_goal_rot, full_fixed=full_fixed, jitter_goal_m=jitter_goal_m)"
+    ]
+   },
+   {
+    "why": "ManiSkill3 LiftPegUpright (task lift_peg), 2026-12-24: check_dino_config expects the dynamics model of that task in a folder named maniskill3_<task>_224x224_dinowm... The reference DICE-RL runs passed the same file through a symlinked folder named mimicgen_<task>_224x224_dinowm... so that the unmodified check accepted it (reference/maniskill3/run_dicerl.sbatch, ALIAS); the check for MimicGen tasks is unchanged",
+    "live_lines": 0,
+    "live_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "new": [
+     "        if config.task in maniskill.SPECS:",
+     "            _want = maniskill.wm_folder_prefix(config.task)"
+    ]
    },
    {
     "why": "path independence: the pixel cache defaults to $CACHE_ROOT/pixel_cache/<name> (PIXEL_CACHE still overrides)",

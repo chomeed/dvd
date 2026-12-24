@@ -220,6 +220,10 @@ def sidecar(ckpt: str | os.PathLike) -> Path:
 
 
 ASSET_KINDS = ("prior", "value", "wm", "dataset", "pixel_cache", "demo_store")
+# A base policy that the reference runs loaded out of its own LeRobot training run, by (run directory, step): the
+# directory under $CKPT_ROOT/priors that holds that one step here. The LiftPegUpright DICE-RL runs stored the resolved
+# path <run>/checkpoints/010000/pretrained_model of the 10k-step snapshot, which this repository installs as lift_peg_10k.
+PRIOR_RUN_ALIASES = {("maniskill3_lift_peg_upright_224x224_mtdit_flow_40k_robotstate9", "010000"): "lift_peg_10k"}
 ASSET_FIELDS = {"base_output": "prior", "base_checkpoint": "prior", "value_model": "value", "dino_wm_ckpt": "wm"}
 
 
@@ -242,7 +246,11 @@ def _candidates(path: Path, kind: str, root: Path, task: str | None) -> list[Pat
         if "priors" in parts[:-1]:
             out.append(root.joinpath(*parts[_last_index(parts[:-1], "priors") + 1:]))
         if "checkpoints" in parts[1:-1]:
-            out.append(root.joinpath(*parts[_last_index(parts[:-1], "checkpoints") - 1:]))
+            at = _last_index(parts[:-1], "checkpoints")
+            out.append(root.joinpath(*parts[at - 1:]))
+            alias = PRIOR_RUN_ALIASES.get((parts[at - 1], parts[at + 1]))
+            if alias:
+                out.append(root.joinpath(alias, *parts[at:]))
         else:
             out.append(root / name)
         return out
@@ -270,6 +278,7 @@ def remap_asset_path(path: str | os.PathLike | None, kind: str, override: str | 
     below the env.sh root of its kind (asset_roots()). kind is one of ASSET_KINDS:
 
       prior        a prior run dir, or <prior>/checkpoints/<step>/pretrained_model inside one -> $CKPT_ROOT/priors/<prior>/...
+                   (or the directory PRIOR_RUN_ALIASES names for that run and step)
       value        a V directory                                                    -> $CKPT_ROOT/value/<name>
       wm           a world-model file -> $CKPT_ROOT/wm/<parent dir>/<file>, else $CKPT_ROOT/wm/<file>, else (only with
                    task=) the one $CKPT_ROOT/wm/*<task>*/<file>: the research machine kept one task's file outside

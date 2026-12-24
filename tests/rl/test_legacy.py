@@ -269,6 +269,11 @@ def test_remap_asset_path_unit():
         assert remap(f"{gone}/hdr/priors/square_40k", "prior") == roots["prior"] / "square_40k"
         assert remap(f"{gone}/hdr/priors/square_40k/checkpoints/040000/pretrained_model", "prior") == model
         assert remap(f"{gone}/elsewhere/square_40k/checkpoints/040000/pretrained_model", "prior") == model
+        # a base policy the reference run loaded out of its LeRobot training run: found under its installed name
+        (run, step), alias = next(iter(legacy.PRIOR_RUN_ALIASES.items()))
+        aliased = roots["prior"] / alias / "checkpoints" / step / "pretrained_model"
+        aliased.mkdir(parents=True)
+        assert remap(f"{gone}/outputs/{run}/checkpoints/{step}/pretrained_model", "prior") == aliased
         assert remap(f"{gone}/0814/v_square", "value") == roots["value"] / "v_square"
         assert remap(f"{gone}/cache/mimicgen_square_d1_wm/wm_150k.pt", "wm") == roots["wm"] / "mimicgen_square_d1_wm/wm_150k.pt"
         assert remap(f"{gone}/cache/wm_168k.pt", "wm", task="threading") == roots["wm"] / "mimicgen_threading_wm/wm_168k.pt"

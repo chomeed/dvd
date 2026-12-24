@@ -51,6 +51,11 @@ TASKS = {
 }
 
 
+from . import maniskill  # noqa: E402
+
+TASKS.update(maniskill.task_records(DATA_ROOT, CKPT_ROOT))
+
+
 PRIOR_POLICY_TYPES = ("diffusion", "multi_task_dit", "multi_task_dit_patch")
 
 
@@ -267,7 +272,7 @@ class FrozenPolicyPrior:
         register_third_party_plugins()
         self.task = task
         self.device = torch.device(device)
-        self.env_cfg = MimicGenEnvConfig(task=task)
+        self.env_cfg = maniskill.env_config(task) if task in maniskill.SPECS else MimicGenEnvConfig(task=task)
         self.cfg = PreTrainedConfig.from_pretrained(checkpoint)
         if self.cfg.type not in PRIOR_POLICY_TYPES:
             raise ValueError(
