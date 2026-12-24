@@ -55,8 +55,8 @@ full manual; for the entry points under `rl/` use `--help` and the files under `
 **The short version**, for a reader with one minute:
 
 - Everything takes its paths from `scripts/env.sh`. Nothing else in the repository holds a path.
-- One run is `bash scripts/run.sh configs/<method>/<arm>.sh TASK SEED [STEPS]`. That command trains for real. Put
-  `TRAIN_ONLINE_DRYRUN=1` in front to see the resolved configuration and start nothing.
+- One run is `bash scripts/train.sh METHOD EVALUATOR TASK SEED [STEPS]` (`dicerl`/`dsrl`, `dvd`/`q`). That command
+  trains for real. Put `TRAIN_ONLINE_DRYRUN=1` in front to see the resolved configuration and start nothing.
 - No training step of this repository has been executed on the machine that produced the results. The code is tied
   to the code that ran by three gates (source, configuration, CPU numerics; section 10) and by replayed evaluations.
   On a new machine climb the ladder of section 6 before trusting a number.
@@ -277,24 +277,26 @@ variables; the entry points under `rl/` document theirs through `--help`.
 | `requirements.txt` | the complete package set of the reference environment (install with `--no-deps`) |
 | **`scripts/`** | |
 | `scripts/env.sh` | the only place paths are set; sourced by everything. Its header lists every variable |
-| `scripts/run.sh` (E) | run ONE cell in the foreground: `bash scripts/run.sh configs/<method>/<arm>.sh TASK SEED [STEPS]` |
-| `scripts/run_campaign.sh` (E) | run a list of cells on one GPU, one after another; `--list` shows what would run |
-| `scripts/smoke_train.sh` (E) | a 2000-step version of one cell: collection, updates, a checkpoint, an evaluation |
-| `scripts/eval_loop.sh` (E) | best-of-16 evaluation of every saved DICE-RL checkpoint |
-| `scripts/eval_dsrl.sh` (E) | evaluate one DSRL checkpoint from any working directory |
-| `scripts/results_table.py` (E) | success-rate table per cell and seed, with the protocol named |
+| `scripts/train.sh` (E) | train ONE run in the foreground: `bash scripts/train.sh METHOD EVALUATOR TASK SEED [STEPS]`, or `--config FILE TASK SEED [STEPS]` |
+| `scripts/train_all.sh` (E) | train a list of runs (`configs/runs/*.txt`) on one GPU, one after another; `--list` shows what would run |
+| `scripts/smoke_train.sh` (E) | a 2000-step version of one run: collection, updates, a checkpoint, an evaluation |
+| `scripts/eval_all.sh` (E) | best-of-16 evaluation of every saved DICE-RL checkpoint |
+| `scripts/eval.sh` (E) | evaluate one checkpoint (DICE-RL `.pt`: best of 16; DSRL `.zip`: single draw) or the base policy (`--base-policy TASK`) |
+| `scripts/setup_third_party.sh` (E) | clone the four source checkouts at their pinned commits |
+| `scripts/results_table.py` (E) | final success per method, evaluator, task and seed (the metric of the paper's Table 6), next to the paper's numbers |
 | `scripts/wandb_eval_mirror.py` (E) | copy DICE-RL evaluation results to wandb as companion runs |
-| `scripts/fetch_assets.py`, `scripts/fetch_assets.sh` (E) | download the published assets to the paths `configs/tasks.sh` names |
-| `scripts/make_square_d1_statefix.py` (E) | build the square_d1 prior the runs load from the published one |
+| `scripts/fetch_assets.py`, `scripts/fetch_assets.sh` (E) | download the models (`SRL-shared/dvd`) and the demo datasets to the paths `configs/tasks.sh` names |
+| `scripts/make_square_d1_statefix.py` (E) | how the released square_d1 base policy was made from the first published one; `--verify` checks an installed one (the model repository holds the fixed policy, so no run needs this) |
 | `scripts/build_pixel_cache.sh` (E) | build a task's demo pixel cache |
 | `scripts/robometer_teacher.sh` (E) | `start`, `check` or `show` the RoboMeter teacher of a task |
 | `scripts/resolve_config.py` | print the configuration a trainer resolves from an argv (the dry run of DSRL) |
 | `scripts/_tree_guard.sh` | makes the launchers exit 3 if `python` would import the RL package from another checkout |
 | **`configs/`** | |
-| `configs/tasks.sh` | the per-task asset table: prior, world-model tags, V directories, spool, demo dataset |
-| `configs/dice_rl/dvd.sh`, `configs/dice_rl/q.sh` | the two DICE-RL arms |
-| `configs/dsrl/ours.sh`, `oursdist.sh`, `oursmc.sh`, `randv.sh`, `q.sh`, `_common.sh` | the five DSRL arms and what they share |
-| `configs/campaign/dice_rl.txt`, `configs/campaign/dsrl.txt` | the 36 + 48 runs of the campaign, in launch order |
+| `configs/tasks.sh` | the per-task asset table (five tasks): base policy, dynamics-model tags, value-model directories, spool, demo dataset; `VALUE_INIT` |
+| `configs/dicerl/dvd.sh`, `configs/dicerl/q.sh` | DICE-RL + DVD (ours), DICE-RL + Direct-Q |
+| `configs/dsrl/dvd.sh`, `q.sh`, `_common.sh` | DSRL + DVD (ours), DSRL + Direct-Q, and what they share |
+| `configs/extras/dicerl_dvd_distill.sh`, `dsrl_dvd_distill.sh` | the DVD configs with online RoboMeter distillation; not used in the paper |
+| `configs/runs/mimicgen.txt`, `maniskill3.txt`, `ablation_value_init.txt`, `extras_distill.txt` | the paper's 48 + 12 runs, the 48 runs of the value-initialisation ablation, the 18 distillation runs |
 | **`rl/online_rl_mimicgen/`** | the RL package (import name `online_rl_mimicgen`) |
 | `train_online.py` (E) | the DICE-RL trainer: parser, collection loop, updates, checkpoints |
 | `common.py` | task table, `FrozenPolicyPrior`, replay buffer, state scaler, residual actor, critics, `TrainConfig` |
@@ -306,6 +308,7 @@ variables; the entry points under `rl/` document theirs through `--help`.
 | `pixel_cache.py` (E) | decode a demo dataset once into the pixel cache (use `scripts/build_pixel_cache.sh`) |
 | `record_rollouts.py`, `aggregate_rollouts.py` (E) | record rollouts of the prior as LeRobot datasets (the released ones were made this way) |
 | `legacy.py` (E) | old names and old paths (section 2.4); converter command line |
+| `maniskill.py` | the ManiSkill3 task `lift_peg` (LiftPegUpright): task record, simulator set-up, gym wrapper, training sentence. New in this repository; the reference runs used the hook files under `reference/maniskill3/` |
 | `critical.py`, `gradvar.py` | imported by `train_online.py`, idle in every campaign cell; kept for source parity |
 | `baselines/dsrl_dino.py` (E) | the DSRL trainer of all five DSRL arms, with in-run evaluation |
 | `baselines/dsrl_mimicgen.py` | DSRL building blocks: noise-space prior, environment wrapper, parser; finds the stable-baselines3 fork |
@@ -313,8 +316,7 @@ variables; the entry points under `rl/` document theirs through `--help`.
 | `baselines/eval_dsrl_ckpt.py` (E) | single-draw evaluation of a DSRL checkpoint |
 | **`envs/lerobot_env_mimicgen/`** | gym wrapper around the MimicGen tasks; found through `PYTHONPATH`, not pip-installed |
 | `envs/lerobot_env_mimicgen/README.md` | MimicGen setup summary: install, EGL, controller and camera settings, per-task state layout, datasets, task text, pitfalls |
-| `envs/maniskill3/README.md`, `envs/maniskill3/env.sh.example` | ManiSkill3 setup for LiftPegUpright-v1 / PegInsertionSide-v1 (separate conda env, Vulkan, demos, agentview camera); no wrapper code yet |
-| `envs/robotwin/README.md`, `envs/robotwin/requirements.txt` | RoboTwin 2.0 setup for open_laptop / handover_mic (separate conda env, cuRobo, OIDN, data conversion); no wrapper code yet |
+| `envs/maniskill3/README.md`, `envs/maniskill3/env.sh.example` | ManiSkill3 set-up for LiftPegUpright-v1 (environment for RL, Vulkan rendering, how the demo dataset was made, cameras); the wrapper is `rl/online_rl_mimicgen/maniskill.py` |
 | **`eval/`** | |
 | `eval/eval_bon16.py` (E) | the DICE-RL evaluation protocol: best of 16, 100 episodes |
 | `eval/eval_prior.py` (E) | the frozen prior alone; also measures the two input quirks of section 8 |
@@ -339,7 +341,7 @@ variables; the entry points under `rl/` document theirs through `--help`.
 | **`tests/`** | `run_all.sh` (E) and eleven test scripts in `configs/`, `rl/`, `pipeline/` (section 10) |
 | `tests/configs/golden/` | the resolved configuration of all 32 cells, generated from the reference code; never edited by hand |
 | `tests/rl/source_parity_allowlist.json` | every difference between `rl/` and the research tree, with its reason |
-| **`reference/`** | verbatim snapshots: `LIVE_COMMIT`, `launchers/`, `eval_env.sh`, `results_2026-10-12.md`, `critic_ood_study/`. Never imported or executed; the only place with the reference machine's paths and the old names |
+| **`reference/`** | verbatim snapshots: `LIVE_COMMIT`, `launchers/`, `maniskill3/`, `eval_env.sh`, `results_2026-10-12.md`, `critic_ood_study/`; also `results_2026-12-24.md` (the paper's Table 6 per seed) and `robotwin_setup/`. Never imported or executed; the only place with the reference machine's paths and the old names |
 
 **A run directory** (`$RUNS_ROOT/<run name>/`) holds `config.json`, `metrics.jsonl` (rows with `kind` =
 `train`, `episode`, `eval` or `rm_distill`), `checkpoints/` and `evals/`. DICE-RL saves `<step>.pt` every 50k steps;
