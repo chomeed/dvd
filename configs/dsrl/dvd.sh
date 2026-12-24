@@ -1,14 +1,20 @@
-# DSRL + DVD ("ours"), TD only: the noise-space actor ascends gamma^8 V(f(s, a)) through the DINO world model and
-# the frozen prior; no Q critic. V is the offline progress-pretrained pv4 readout + 3 heads ("dpinit"), fine-tuned
-# online with TD only (the RoboMeter flags are passed and switched off by --no-value-distill, as in the reference).
+# DSRL + DVD (ours): the noise-space actor ascends gamma^8 V(f(s, a)) through the dynamics model f and the frozen
+# base policy; no Q critic. The value model V starts from the RoboMeter-progress fit and is trained online by TD
+# only; f is fine-tuned online on the replay. Batch 64, one update every 4 chunks, replay of 60k chunks.
 #
-#   bash scripts/run.sh configs/dsrl/ours.sh TASK SEED [STEPS]
+#   bash scripts/train.sh dsrl dvd TASK SEED [STEPS]
+#   VALUE_INIT=mc|random bash scripts/train.sh dsrl dvd TASK SEED [STEPS]       # value-initialisation ablation
 #
-# V directory: *_mqattn_pv4 on square_d0 and hammer_cleanup_d1, the *_mqattn_pv4_seg refit on square_d1 and
-# threading_d0 (configs/tasks.sh). The campaign ran all four tasks, seeds 43 and 44 at 600k env steps and 45 at 1M.
-# Reference: reference/launchers/launch_hammer_dsrl.sh ARM=ours (lines 54-57); the rest is configs/dsrl/_common.sh.
+# VALUE_INIT=random re-initialises the value heads and their readout; every seed then starts from the same random
+# value model (the trainer seeds it with 0), as in the paper's runs.
 
 source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
-VDIR=$V_DSRL; RTOK=$V_DSRL_TOKEN; VINIT=dpinitvtd; NODISTILL=1; SCRATCH=0; SUFFIX=
-GROUP=${TASK}_ours_dsrl
-dsrl_dvd_cell
+value_init
+
+GROUP=dsrl_dvd${INIT_TAG}_$TASK
+NAME=${GROUP}_${K}_s$SEED
+
+VALUE=$V_DSRL; SCRATCH=0
+if [ "$VALUE_INIT" = mc ]; then VALUE=$V_MC; fi
+if [ "$VALUE_INIT" = random ]; then SCRATCH=1; fi
+dsrl_dvd_args "$VALUE" 0 "$SCRATCH"

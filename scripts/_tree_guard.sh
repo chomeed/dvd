@@ -1,8 +1,10 @@
-# Sourced by the scripts that start `python -m online_rl_mimicgen...` (run.sh, smoke_train.sh, eval_dsrl.sh,
-# build_pixel_cache.sh), after scripts/env.sh. Defines one function:
+# Sourced by the scripts that start `python -m online_rl_mimicgen...` (train.sh, smoke_train.sh, eval.sh,
+# build_pixel_cache.sh), after scripts/env.sh. Defines two functions:
 #
 #   require_this_tree    exit 3 unless the `python` on PATH, started in $CODE_ROOT as those scripts start it, would import
 #                        online_rl_mimicgen from $CODE_ROOT/rl
+#   require_maniskill3   exit 3 unless that `python` can import mani_skill (the lift_peg task needs the ManiSkill3
+#                        environment of docs/INSTALL.md)
 #
 # scripts/env.sh puts $CODE_ROOT/rl first on PYTHONPATH, so this only fails when something outside the repository
 # interferes: no `python` on PATH (the main environment is not activated), an interpreter that ignores PYTHONPATH, or a
@@ -11,7 +13,7 @@
 
 require_this_tree() {
   if ! command -v python > /dev/null 2>&1; then
-    echo "no \`python\` on PATH: activate the main environment first (environment.md, section 2)" >&2
+    echo "no \`python\` on PATH: activate the main environment first (docs/INSTALL.md)" >&2
     exit 3
   fi
   if ! (cd "$CODE_ROOT" && python - "$CODE_ROOT" <<'PY'
@@ -30,6 +32,14 @@ if found[:1] != [want]:
     sys.exit(1)
 PY
   ); then
+    exit 3
+  fi
+}
+
+require_maniskill3() {
+  if ! python -c 'import mani_skill, sapien' > /dev/null 2>&1; then
+    echo "the lift_peg task runs in ManiSkill3, and \`python\` ($(command -v python)) cannot import mani_skill:" >&2
+    echo "activate the ManiSkill3 environment and source envs/maniskill3/env.sh (docs/INSTALL.md, \"ManiSkill3 environment\")" >&2
     exit 3
   fi
 }

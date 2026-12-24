@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
-"""Success-rate table of a set of runs, per cell (method x arm x task) and seed, with the evaluation protocol named.
+"""Success-rate table of a set of runs, per refinement method, action evaluator, task and seed, next to the paper's numbers.
 
     python scripts/results_table.py [RUNS_DIR ...] [--bon16-dir DIR] [--runs] [--json FILE]
 
     RUNS_DIR      directories holding run directories (default: $RUNS_ROOT, as scripts/env.sh sets it)
     --bon16-dir   also read DICE-RL evals stored as <DIR>/<run name>_<step>.json (the reference machine's layout);
-                  this repository writes them to <run>/evals/<step>.json (scripts/eval_loop.sh)
-    --runs        add one line per run (number of evals, last evaluated step, spread inside the window)
+                  this repository writes them to <run>/evals/<step>.json (scripts/eval_all.sh)
+    --runs        add one line per run (number of evals, last evaluated step, mean and spread of the 350k-600k evals)
     --json FILE   write the per-run numbers as JSON
 
 Two protocols, never to be mixed in one comparison; both are 100 episodes on env seeds 10000-10099:
 
-    DICE-RL   best of 16 prior draws ranked by the run's own critic, deterministic residual; every 50k checkpoint,
-              evaluated after the fact (eval/eval_bon16.py)
-    DSRL      ONE stochastic noise draw per chunk, no best-of-N; every 25k checkpoint, evaluated during the run
+    DICE-RL   best of 16 base-policy samples ranked by the run's own evaluator, deterministic residual; every 50k
+              checkpoint, scored after the fact (eval/eval_bon16.py)
+    DSRL      ONE noise draw per chunk, no best-of-N; every 25k checkpoint, scored during the run
               (<run>/evals/<step>.json, mirrored as kind=eval rows of metrics.jsonl)
 
-Per run:   win   mean of the evals from 350k to 600k env steps (6 for DICE-RL, 11 for DSRL)
-           600k  the eval of the 600k checkpoint
-           and for 1M runs: the eval of the 1M checkpoint and the mean of the evals from 650k to 1M
-Per cell:  the mean of `win` and of `600k` over the runs that have reached 600k (n is printed).
+Per run:   final  the paper's number (Table 6): the mean of the last three evaluations up to 600k env steps
+                  (DICE-RL: 500k, 550k, 600k; DSRL: 550k, 575k, 600k). Empty until the 600k checkpoint is scored.
+Per cell:  mean +- sample standard deviation of `final` over the seeds, and the paper's entry for that cell.
+--runs adds, per run: the mean of the evaluations from 350k to 600k, the 600k evaluation, and for longer runs the
+last evaluation.
 
-A cell is identified from each run's config.json (method, critic, V initialisation, distillation), never from its
-name; runs of the pre-rename research code are read through online_rl_mimicgen/legacy.py. Only evals of exactly
+A cell is identified from each run's config.json (method, evaluator, value initialisation, distillation), never from
+its name; runs of the pre-rename research code are read through online_rl_mimicgen/legacy.py. Only evals of exactly
 100 episodes on seeds 10000+ count (DICE-RL: strategy bon16); others are reported in the `bad` column of --runs.
-What a single number is worth: one 100-episode eval has a binomial standard error of 3 to 5 points; across the three
-seeds of a reference DSRL cell the `win` values span 3 points in the median and up to 9, single 600k evals 8.5 in
-the median and up to 21. Compare window means, not single checkpoints or peaks.
+What a single number is worth: one 100-episode eval has a binomial standard error of 3 to 5 points, and across the
+three seeds of a reference cell single 600k evaluations span 8.5 points in the median and up to 21. Compare `final`
+or window means, not single checkpoints or peaks.
 """
 from __future__ import annotations
 
@@ -41,33 +42,57 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rl"))
 from online_rl_mimicgen import legacy  # noqa: E402
 
-TASKS = ("square_d0", "square_d1", "threading_d0", "hammer_cleanup_d1")
-WINDOW, LATE, AT600 = (345_000, 605_000), (645_000, 1_005_000), (595_000, 605_000)
+TASKS = ("square_d0", "square_d1", "hammer_cleanup_d1", "threading_d0", "lift_peg")
+NAMES = {"square_d0": "Square-D0", "square_d1": "Square-D1", "hammer_cleanup_d1": "HammerCleanup-D1",
+         "threading_d0": "Threading-D0", "lift_peg": "LiftPegUpright"}
+WINDOW, AT600, FINAL = (345_000, 605_000), (595_000, 605_000), 605_000
 PROTOCOL = {
-    "DICE-RL": "best of 16 prior draws ranked by the run's critic, deterministic residual; 100 episodes, env seeds "
-               "10000-10099; every 50k checkpoint",
+    "DICE-RL": "best of 16 base-policy samples ranked by the run's evaluator, deterministic residual; 100 episodes, env "
+               "seeds 10000-10099; every 50k checkpoint",
     "DSRL": "one noise draw per chunk, no best-of-N; 100 episodes, env seeds 10000-10099; every 25k checkpoint",
 }
-ARMS = {"DICE-RL": ("DVD, TD only", "DVD, TD + distill", "Q"),
-        "DSRL": ("DVD, TD only", "DVD, TD + distill", "DVD, MC-return V", "DVD, random V", "Q")}
+ARMS = ("DVD (ours)", "Direct-Q", "DVD, Monte Carlo init", "DVD, random init", "DVD + online distillation (not in the paper)")
+# The paper's numbers. MimicGen: Table 6 (final success at 600k, mean +- sd over seeds 43, 44, 45). LiftPegUpright:
+# the ID columns of Table 1, which were evaluated on another cluster with their own episode sets (DSRL 300, DICE-RL
+# 100 initial states); they are printed for orientation and are not the metric of this script.
+PAPER = {
+    ("DICE-RL", "DVD (ours)"): {"square_d0": "92.3 +- 1.3", "square_d1": "58.8 +- 2.3", "hammer_cleanup_d1": "53.7 +- 0.6",
+                                "threading_d0": "83.3 +- 1.8", "lift_peg": "95.3 (Table 1)"},
+    ("DICE-RL", "DVD, Monte Carlo init"): {"square_d0": "90.6 +- 2.3", "square_d1": "58.7 +- 1.7",
+                                           "hammer_cleanup_d1": "55.6 +- 0.8", "threading_d0": "77.2 +- 4.8"},
+    ("DICE-RL", "DVD, random init"): {"square_d0": "89.0 +- 0.6", "square_d1": "55.0 +- 1.5", "hammer_cleanup_d1": "54.3 +- 0.9",
+                                      "threading_d0": "67.0 +- 12.1"},
+    ("DICE-RL", "Direct-Q"): {"square_d0": "81.0 +- 0.0", "square_d1": "43.0 +- 4.2", "hammer_cleanup_d1": "42.4 +- 2.9",
+                              "threading_d0": "94.0 +- 1.5", "lift_peg": "94.7 (Table 1)"},
+    ("DSRL", "DVD (ours)"): {"square_d0": "90.1 +- 3.3", "square_d1": "56.2 +- 1.4", "hammer_cleanup_d1": "61.3 +- 4.4",
+                             "threading_d0": "86.2 +- 5.4", "lift_peg": "88.7 (Table 1)"},
+    ("DSRL", "DVD, Monte Carlo init"): {"square_d0": "89.7 +- 2.7", "square_d1": "57.6 +- 3.6", "hammer_cleanup_d1": "57.7 +- 3.2",
+                                        "threading_d0": "85.3 +- 2.5"},
+    ("DSRL", "DVD, random init"): {"square_d0": "89.2 +- 2.3", "square_d1": "48.4 +- 4.5", "hammer_cleanup_d1": "60.8 +- 2.2",
+                                   "threading_d0": "81.8 +- 2.8"},
+    ("DSRL", "Direct-Q"): {"square_d0": "72.1 +- 1.3", "square_d1": "39.7 +- 3.8", "hammer_cleanup_d1": "43.2 +- 0.5",
+                           "threading_d0": "85.8 +- 1.0", "lift_peg": "80.4 (Table 1)"},
+}
 
 
 def cell_of(config: dict) -> tuple[str, str] | None:
     """(method, arm) of a run, from its config."""
-    method = config.get("method")
-    if method == "dice_rl":
-        if not float(config.get("dvd_weight") or 0.0):
-            return "DICE-RL", "Q"
-        return "DICE-RL", "DVD, TD + distill" if config.get("value_distill_robometer") else "DVD, TD only"
-    if method == "dsrl_na_q_dino":
-        return "DSRL", "Q"
-    if method == "dsrl_na_dvd_dino":
-        if config.get("value_scratch"):
-            return "DSRL", "DVD, random V"
-        if "mc_return" in str(config.get("value_model")):
-            return "DSRL", "DVD, MC-return V"
-        return "DSRL", "DVD, TD only" if config.get("no_value_distill") else "DVD, TD + distill"
-    return None
+    kind = config.get("method")
+    if kind == "dice_rl":
+        method, direct_q = "DICE-RL", not float(config.get("dvd_weight") or 0.0)
+        distils = bool(config.get("value_distill_robometer"))
+    elif kind in ("dsrl_na_q_dino", "dsrl_na_dvd_dino"):
+        method, direct_q = "DSRL", kind == "dsrl_na_q_dino"
+        distils = not config.get("no_value_distill")
+    else:
+        return None
+    if direct_q:
+        return method, "Direct-Q"
+    if config.get("value_scratch"):
+        return method, "DVD, random init"
+    if "mc_return" in str(config.get("value_model")):
+        return method, "DVD, Monte Carlo init"
+    return method, ARMS[4] if distils else "DVD (ours)"
 
 
 def read_json(path: Path):
@@ -120,16 +145,16 @@ def dice_rl_evals(run: Path, flat: Path | None) -> tuple[dict[int, float], int]:
 def summarise(evals: dict[int, float], total: int) -> dict:
     def inside(span):
         return [rate for step, rate in sorted(evals.items()) if span[0] <= step <= span[1]]
-    window, late, at600 = inside(WINDOW), inside(LATE), inside(AT600)
+    window, at600 = inside(WINDOW), inside(AT600)
+    upto = [rate for step, rate in sorted(evals.items()) if step <= FINAL]
     last = max(evals) if evals else None
     return {
         "evals": len(evals), "last_step": last, "last_rate": evals[last] if last is not None else None,
         "finished": last is not None and last >= total - 1000,
-        "final": evals[last] if last is not None and last >= total - 1000 else None,
         "at600": at600[-1] if at600 else None,
+        "final": statistics.mean(upto[-3:]) if at600 and len(upto) >= 3 else None,      # the paper's number
         "win": statistics.mean(window) if window else None, "win_n": len(window),
         "win_sd": statistics.pstdev(window) if len(window) > 1 else None,
-        "late": statistics.mean(late) if late else None, "late_n": len(late),
     }
 
 
@@ -157,16 +182,12 @@ def num(value, digits: int = 1) -> str:
 
 
 def seed_entry(row: dict) -> str:
-    """win (600k) for a 600k run; win (600k; final, late mean) for a longer one; * = the last checkpoint has no eval yet."""
-    mark = "" if row["finished"] else "*"
+    """The run's `final`; while its 600k checkpoint is not scored, where the run is instead (marked *)."""
+    if row["final"] is not None:
+        return num(row["final"])
     if row["last_step"] is None:
-        return f"{mark}no eval"
-    if row["at600"] is None:                       # the window is still incomplete: show where the run is instead
-        return f"{mark}{num(row['last_rate'], 0)} at {round(row['last_step'] / 1000)}k"
-    inner = num(row["at600"], 0)
-    if row["total"] > 600_000:
-        inner += f"; {num(row['final'], 0)}, {num(row['late'])}"
-    return f"{mark}{num(row['win'])} ({inner})"
+        return "*no eval"
+    return f"*{num(row['last_rate'], 0)} at {round(row['last_step'] / 1000)}k"
 
 
 def table(rows: list[dict], per_run: bool) -> str:
@@ -177,11 +198,11 @@ def table(rows: list[dict], per_run: bool) -> str:
             continue
         seeds = sorted({row["seed"] for row in mine})
         out += [f"## {method}: {PROTOCOL[method]}", "",
-                "Per seed: mean of the 350k-600k evals (the 600k eval; for longer runs also the final eval and the "
-                "650k-1M mean). `*` = not finished.", "",
-                "| arm | task | " + " | ".join(f"s{seed}" for seed in seeds) + " | mean 350k-600k | mean @600k |",
+                "Per seed: `final`, the mean of the last three evaluations up to 600k env steps (`*` = the 600k checkpoint "
+                "is not scored yet). Then mean +- sd over the seeds that have it, and the paper's entry.", "",
+                "| action evaluator | task | " + " | ".join(f"s{seed}" for seed in seeds) + " | mean +- sd | paper |",
                 "|---|---|" + "---|" * (len(seeds) + 2)]
-        for arm in ARMS[method]:
+        for arm in ARMS:
             for task in TASKS:
                 cell = [row for row in mine if row["arm"] == arm and row["task"] == task]
                 if not cell:
@@ -190,17 +211,17 @@ def table(rows: list[dict], per_run: bool) -> str:
                 for seed in seeds:
                     found = [row for row in cell if row["seed"] == seed]
                     entries.append(" / ".join(seed_entry(row) for row in found) if found else "")
-                done = [row for row in cell if row["at600"] is not None]          # runs whose 350k-600k window is complete
-                wins, at600 = [row["win"] for row in done], [row["at600"] for row in done]
-                out.append(f"| {arm} | {task} | " + " | ".join(entries) + f" | {num(statistics.mean(wins)) if wins else '-'}"
-                           f" (n={len(wins)}) | {num(statistics.mean(at600)) if at600 else '-'} (n={len(at600)}) |")
+                finals = [row["final"] for row in cell if row["final"] is not None]
+                spread = f" +- {num(statistics.stdev(finals))}" if len(finals) > 1 else ""
+                mean = f"{num(statistics.mean(finals))}{spread} (n={len(finals)})" if finals else "-"
+                out.append(f"| {arm} | {NAMES[task]} | " + " | ".join(entries) + f" | {mean} | {PAPER.get((method, arm), {}).get(task, '')} |")
         out.append("")
         if per_run:
-            out += ["| run | steps | evals | last eval at | win (n, sd) | 600k | final | bad |", "|---|---|---|---|---|---|---|---|"]
-            for row in sorted(mine, key=lambda r: (ARMS[method].index(r["arm"]), TASKS.index(r["task"]), r["seed"], r["total"])):
+            out += ["| run | steps | evals | last eval at | final | 350k-600k mean (n, sd) | 600k | last | bad |", "|---|---|---|---|---|---|---|---|---|"]
+            for row in sorted(mine, key=lambda r: (ARMS.index(r["arm"]), TASKS.index(r["task"]), r["seed"], r["total"])):
                 out.append(f"| {row['run']} | {row['total'] // 1000}k | {row['evals']} | {row['last_step'] or '-'} | "
-                           f"{num(row['win'])} ({row['win_n']}, {num(row['win_sd'])}) | {num(row['at600'], 0)} | "
-                           f"{num(row['final'], 0)} | {row['bad']} |")
+                           f"{num(row['final'])} | {num(row['win'])} ({row['win_n']}, {num(row['win_sd'])}) | "
+                           f"{num(row['at600'], 0)} | {num(row['last_rate'], 0)} | {row['bad']} |")
             out.append("")
     return "\n".join(out)
 

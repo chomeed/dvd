@@ -1,6 +1,6 @@
 """DSRL + DVD through the DINO world model and the feature-space V of a vf-arm run.
-usage: bash scripts/run.sh configs/dsrl/<arm>.sh TASK SEED [STEPS], e.g. configs/dsrl/ours.sh square_d0 43
-(arms: ours, oursdist, oursmc, randv, q; configs/README.md). No --resume: the replay is not checkpointed."""
+usage: bash scripts/train.sh dsrl dvd|q TASK SEED [STEPS], e.g. bash scripts/train.sh dsrl dvd square_d0 43
+(configs/dsrl/dvd.sh and q.sh; configs/README.md). No --resume: the replay is not checkpointed."""
 from __future__ import annotations
 
 import json

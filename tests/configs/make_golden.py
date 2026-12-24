@@ -222,7 +222,7 @@ def main() -> None:
             golden = {
                 "_about": "Resolved configuration of one campaign cell, taken from the reference research code by "
                           "tests/configs/make_golden.py (see its docstring for the normalisations). Do not edit.",
-                "cell": {"method": cell.method, "config": cell.config_path, "task": cell.task, "variant": cell.variant,
+                "cell": {"method": cell.method, "config": cell.golden_config, "task": cell.task, "variant": cell.variant,
                          "campaign": cell.campaign},
                 "source": {"launcher": cell.launcher, "launcher_sha256": hashlib.sha256(launcher.read_bytes()).hexdigest(),
                            "arm": cell.live_arm, "seed": GOLDEN_SEED, "steps": base, "commit": commit,
