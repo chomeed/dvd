@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the released models (https://huggingface.co/SRL-shared/dvd) and the demonstration datasets to the paths
+# Download the released models (https://huggingface.co/chomeed/dvd) and the demonstration datasets to the paths
 # configs/tasks.sh expects:
 #
 #   bash scripts/fetch_assets.sh [--task TASK ...] [--tier eval|train|offline] [--with refined,robometer] [--dry-run | --check]
