@@ -2,269 +2,170 @@
 
 Code for the ICLR 2027 paper. Models: [huggingface.co/SRL-shared/dvd](https://huggingface.co/SRL-shared/dvd).
 
-DVD refines a frozen imitation policy with online RL. Instead of a Q-function, it predicts the next latent state
-with a **dynamics model** `f` and scores that state with a **value model** `V`. The policy ascends `γ⁸ V(f(s, a))`.
-This repository runs **DVD** and the **Direct-Q** baseline inside two refinement methods, **DICE-RL** and **DSRL**,
-on four MimicGen tasks and ManiSkill3 LiftPegUpright.
+DVD refines a frozen base policy with online RL. In place of a Q-function it uses a **dynamics model** `f` and a
+**value model** `V`, and the policy ascends `γ⁸ V(f(s, a))`.
 
-## 🧭 Quick path
+## 🧭 Overview
 
-Follow the steps in order. Steps 1 to 4 check a new machine in about an hour, with one task (Square-D0).
+The code follows the paper's Approach section, stage by stage. Every stage has a released result on Hugging Face,
+so there are two ways to run it:
 
-| Step | What | Takes | You are done when |
+- ⚡ **[With the released models](#-with-the-released-models)**: download stages 1 to 4, then evaluate or refine.
+- 🧱 **[From scratch](#-from-scratch)**: make every stage yourself.
+
+| | Stage | In the paper | Command |
 |---|---|---|---|
-| [1](#-1-install) | 🔧 Install | | the tests end with `0 fail` |
-| [2](#-2-download-models-and-data) | 📦 Download one task | 20 min, 50 GB | the pixel cache file exists |
-| [3](#-3-evaluate-a-released-policy) | ✅ Evaluate a released policy | 7 to 19 min each | the success rate is near the table |
-| [4](#-4-smoke-train) | 🔥 Smoke-train, 2000 steps | 10 to 19 min each | you see `[smoke] PASS` |
-| [5](#-5-train) | 🚀 Train | 8 to 34 h per run | checkpoints appear in `assets/runs/` |
-| [6](#-6-evaluate-and-compare) | 📊 Evaluate and compare | | your table sits next to the paper's |
+| 1 | 🤖 Base policy | Problem Setup | `prior/train_prior.sh` |
+| 2 | 🎬 Offline rollouts | Initialization data | `record_rollouts` |
+| 3 | 🌍 Dynamics model `f` | One-Step Latent Dynamics Model | `dinowm/train_wm.sh` |
+| 4 | 📈 Value model `V` | State-Value Model | `robometer/`, `value/fit_v.sh` |
+| 5 | 🚀 Online refinement | Online Policy Refinement | `scripts/train.sh` |
+| 6 | 📊 Evaluation | Tasks and Evaluation Protocol | `scripts/eval.sh` |
 
-Also here: [🦾 ManiSkill3](#-maniskill3-liftpegupright) · [🧪 Ablations and optional stages](#-ablations-and-optional-stages) ·
-[📁 Files](#-files) · [🔬 What has been verified](#-what-has-been-verified)
+Tasks (`TASK`): `square_d0`, `square_d1`, `hammer_cleanup_d1`, `threading_d0`, and `lift_peg`
+([ManiSkill3](#-maniskill3)). The examples use `square_d0`.
 
-## 🔧 1. Install
-
-Needs Linux and one NVIDIA GPU with EGL rendering.
+## 🔧 Install
 
 ```bash
 git clone https://github.com/chomeed/dvd.git && cd dvd
-conda create -n dvd -c conda-forge python=3.12.14 "ffmpeg=6" -y && conda activate dvd
-pip install --no-deps -r requirements.txt      # keep --no-deps
-bash scripts/setup_third_party.sh              # MimicGen, DSRL and RoboMeter at pinned commits, into third_party/
-bash tests/run_all.sh                          # CPU only, about 4 min
+bash scripts/install.sh && conda activate dvd     # about 10 min
 ```
 
-✅ The last line reads `TOTAL 11 scripts: 53 pass, 29 skip, 0 fail`.
+✅ It prints `TOTAL 11 scripts: 53 pass, 29 skip, 0 fail` and then `Installed.`
 
-`requirements.txt` pins everything: torch 2.11.0 (CUDA 13.0), LeRobot 0.6.2, robosuite 1.4.1, MuJoCo 3.2.7.
+## ⚡ With the released models
 
-## 📦 2. Download models and data
+**Download** the base policy, `f`, `V`, the demonstrations and the paper's refined policies:
 
 ```bash
-hf auth login                                                              # three demo datasets are still private
-bash scripts/fetch_assets.sh --task square_d0 --dry-run                    # lists every item and its size
-bash scripts/fetch_assets.sh --task square_d0                              # 2.4 GB, about 10 min
-bash scripts/fetch_assets.sh --task square_d0 --tier eval --with refined   # the paper's refined policies, for step 3
-bash scripts/build_pixel_cache.sh square_d0                                # 46 GB, CPU only, about 11 min
+hf auth login                                                   # some demo datasets are still private
+bash scripts/fetch_assets.sh --task square_d0 --with refined    # 5 GB
+bash scripts/build_pixel_cache.sh square_d0                     # decoded demo frames: 46 GB, about 11 min, CPU only
 ```
 
-✅ `assets/cache/pixel_cache/pixel_cache_mimicgen_square_d0_224x224_224.npy` exists and is 46 GB.
-
-Everything lands under `assets/`. Leave out `--task` to fetch all five tasks.
-
-| Task | `TASK` | Pixel cache | Demo dataset |
-|---|---|---|---|
-| Square-D0 | `square_d0` | 46.2 GB | private |
-| Square-D1 | `square_d1` | 45.9 GB | private |
-| HammerCleanup-D1 | `hammer_cleanup_d1` | 86.4 GB | public |
-| Threading-D0 | `threading_d0` | 67.6 GB | private |
-| LiftPegUpright (ManiSkill3) | `lift_peg` | 61.7 GB | public |
-
-⚠️ The private datasets sit under the Hub account `chomeed`, so your login needs read access to them.
-
-💡 GPU node without internet: download on a node that has it, then `export HF_OFFLINE=1` before steps 3 to 6.
-
-## ✅ 3. Evaluate a released policy
-
-The fastest end-to-end test: no training, about 3 GiB of GPU memory. `G` is the GPU index.
+**Evaluate a released policy.** No training, 7 to 19 min each, 3 GiB of GPU memory. `G` is the GPU index.
 
 ```bash
 R=assets/checkpoints/refined_policies/mimicgen/square_d0
-G=0 bash scripts/eval.sh $R/dicerl_dvd/seed43/600000.pt     # DICE-RL + DVD
-G=0 bash scripts/eval.sh $R/dsrl_dvd/seed43/0600003.zip     # DSRL + DVD
-G=0 bash scripts/eval.sh --base-policy square_d0            # the frozen base policy alone
+G=0 bash scripts/eval.sh $R/dicerl_dvd/seed43/600000.pt     # DICE-RL + DVD        ✅ about 93%
+G=0 bash scripts/eval.sh $R/dicerl_q/seed43/600000.pt       # DICE-RL + Direct-Q   ✅ about 81%
+G=0 bash scripts/eval.sh $R/dsrl_dvd/seed43/0600003.zip     # DSRL + DVD           ✅ about 92%
+G=0 bash scripts/eval.sh $R/dsrl_q/seed43/0600000.zip       # DSRL + Direct-Q      ✅ about 76%
+G=0 bash scripts/eval.sh --base-policy square_d0            # base policy alone    ✅ about 72%
 ```
 
-Each runs 100 episodes, prints the running success rate, and writes `<checkpoint folder>/evals/<step>.json`
-(base policy: `assets/runs/base_policy/square_d0.json`).
+Each prints its success rate over 100 episodes. Expect a few points either way.
 
-✅ Your number is within a few points of this table (success rate in percent, Square-D0):
-
-| Checkpoint | Training machine | Second machine |
-|---|---|---|
-| Base policy | 74 | 70 |
-| `dicerl_dvd/seed43/600000.pt` | 94 | 92 |
-| `dicerl_q/seed43/600000.pt` | 81 | 82 |
-| `dsrl_dvd/seed43/0600003.zip` | 94 | 90 |
-| `dsrl_q/seed43/0600000.zip` | 76 | 77 |
-| `dsrl_dvd/seed44/0600007.zip` | 92 | 96 |
-| `dsrl_q/seed44/0600004.zip` | 67 | 76 |
-
-One 100-episode evaluation has a standard error of 3 to 5 points. Seeds 43 and 44 are released at 600k steps and
-seed 45 at 1M steps.
-
-💡 An `EGLError` traceback from `__del__` when a script exits, and robosuite's "No private macro file found"
-warnings, are harmless.
-
-## 🔥 4. Smoke-train
-
-A 2000-step version of a real run: it loads everything, collects, updates, saves a checkpoint and evaluates it.
+**Refine the base policy yourself** (stage 5):
 
 ```bash
-TRAIN_ONLINE_DRYRUN=1 bash scripts/train.sh dsrl dvd square_d0 43   # prints the configuration, starts nothing
-G=0 bash scripts/smoke_train.sh dsrl   dvd square_d0                # 19 min, 22 GiB of GPU memory
-G=0 bash scripts/smoke_train.sh dicerl dvd square_d0                # 10 min, 37 GiB of GPU memory
+G=0 bash scripts/smoke_train.sh dicerl dvd square_d0    # 2000-step check, 10 to 19 min   ✅ ends with "[smoke] PASS"
+G=0 bash scripts/train.sh dicerl dvd square_d0 43       # the real run: 600k steps, 8 to 34 h
+bash scripts/eval_all.sh 0                              # score its checkpoints on GPU 0
+python scripts/results_table.py                         # your success rates next to the paper's
 ```
 
-✅ The output ends with four `[smoke] reached` lines and `[smoke] PASS: assets/runs/smoke/<run name>`.
+`train.sh METHOD EVALUATOR TASK SEED` takes `dicerl` or `dsrl`, then `dvd` (ours) or `q` (Direct-Q).
 
-- The first DSRL run of a task builds its demonstration store, which later runs reuse.
-- The success rates a smoke run prints mean nothing.
-- To repeat a smoke run, delete its folder under `assets/runs/smoke/` first.
+- A run needs up to 37 GiB of GPU memory and 110 GiB of RAM: `environment.md` has the numbers per run.
+- DSRL runs score their own checkpoints while they train, so they skip `eval_all.sh`.
+- The paper's runs: `bash scripts/train_all.sh configs/runs/mimicgen.txt 0` (48 runs, seeds 43, 44, 45).
+- DICE-RL and DSRL are scored differently. Compare DVD with Direct-Q inside one method.
+- Nothing is resumed or overwritten. To redo a run, move its folder in `assets/runs/` away first.
 
-## 🚀 5. Train
+## 🧱 From scratch
 
-One run is one command: `bash scripts/train.sh METHOD EVALUATOR TASK SEED`.
+Each stage writes where the next one reads. Start every shell with `source scripts/env.sh`, which sets
+`$DATA_ROOT`, `$CKPT_ROOT` and `$SPOOL_ROOT`. Every wrapper takes `--print` to show its exact command.
 
-| Argument | Values |
-|---|---|
-| `METHOD` | `dicerl`, `dsrl` |
-| `EVALUATOR` | `dvd` (ours), `q` (Direct-Q) |
-| `TASK` | `square_d0`, `square_d1`, `hammer_cleanup_d1`, `threading_d0`, `lift_peg` |
-| `SEED` | the paper uses 43, 44, 45 |
+⚠️ Stages 1 to 4 have not been run end to end from this repository yet. If you downloaded the released models,
+move them away first: stages 3 and 4 write to the same paths.
+
+### 1. 🤖 Base policy
 
 ```bash
-G=0 bash scripts/train.sh dicerl dvd square_d0 43      # DICE-RL + DVD (ours)
-G=0 bash scripts/train.sh dicerl q   square_d0 43      # DICE-RL + Direct-Q
-G=0 bash scripts/train.sh dsrl   dvd square_d0 43      # DSRL + DVD (ours)
-G=0 bash scripts/train.sh dsrl   q   square_d0 43      # DSRL + Direct-Q
-
-bash scripts/train_all.sh configs/runs/mimicgen.txt 0 --list   # the paper's 48 MimicGen runs: what would run
-bash scripts/train_all.sh configs/runs/mimicgen.txt 0          # run them one after another on GPU 0
+bash scripts/fetch_assets.sh --task square_d0 --only base,dataset    # demonstrations and the frozen encoders
+TASK=square_d0 STAGE=data    bash prior/train_prior.sh               # 9-D state copy of the demonstrations
+TASK=square_d0 STAGE=train   bash prior/train_prior.sh               # one GPU, 40 GiB, about 4 h
+TASK=square_d0 STAGE=install bash prior/train_prior.sh               # into $CKPT_ROOT/priors/
+G=0 bash scripts/eval.sh --base-policy square_d0                     # ✅ the released one scores about 72%
 ```
 
-A run trains for 600k environment steps and writes to `assets/runs/<method>_<evaluator>_<task>_600k_s<seed>/`.
+### 2. 🎬 Offline rollouts
 
-| Run | GPU memory | Host RAM by the end | Time for 600k steps |
-|---|---|---|---|
-| DICE-RL + DVD | 37 GiB | 95 to 110 GiB | 8 to 15 h (HammerCleanup-D1: 17 to 30 h) |
-| DICE-RL + Direct-Q | 13 GiB | 66 to 80 GiB | 11 to 18 h |
-| DSRL + DVD | 22 GiB in the smoke run | 74 to 76 GiB | 8.5 to 17 h |
-| DSRL + Direct-Q | not measured | 65 GiB | 22 to 34 h |
-
-⚠️ Nothing is resumed or overwritten. To redo a run, move its folder away first.
-
-## 📊 6. Evaluate and compare
+100 successful and 100 failed rollouts of the base policy:
 
 ```bash
-bash scripts/eval_all.sh 0 --watch 600      # DICE-RL: scores every 50k checkpoint on GPU 0, until the runs end
-python scripts/results_table.py             # your success rates next to the paper's
+python -m online_rl_mimicgen.record_rollouts --task square_d0 \
+  --base-checkpoint $CKPT_ROOT/priors/square_d0_40k_rs9/checkpoints/040000/pretrained_model \
+  --reference-root $DATA_ROOT/mimicgen_square_d0_224x224 \
+  --output-root $DATA_ROOT --repo-prefix $HF_NAMESPACE/mimicgen_square_d0_224x224_mtdit_flow_40k
 ```
 
-DSRL runs score their own checkpoints every 25k steps while they train, so they need no extra command.
+Or download the released ones: `bash scripts/fetch_assets.sh --task square_d0 --tier offline --only rollouts,scores`.
 
-✅ Expected, the paper's Table 6: final success rate in percent at 600k steps. Per seed it is the mean of the last
-three checkpoint evaluations, then mean ± standard deviation over seeds 43, 44, 45.
+### 3. 🌍 Dynamics model
 
-| Method | Evaluator | Square-D0 | Square-D1 | HammerCleanup-D1 | Threading-D0 |
-|---|---|---|---|---|---|
-| DICE-RL | DVD (ours) | 92.3 ± 1.3 | 58.8 ± 2.3 | 53.7 ± 0.6 | 83.3 ± 1.8 |
-| DICE-RL | Direct-Q | 81.0 ± 0.0 | 43.0 ± 4.2 | 42.4 ± 2.9 | 94.0 ± 1.5 |
-| DSRL | DVD (ours) | 90.1 ± 3.3 | 56.2 ± 1.4 | 61.3 ± 4.4 | 86.2 ± 5.4 |
-| DSRL | Direct-Q | 72.1 ± 1.3 | 39.7 ± 3.8 | 43.2 ± 0.5 | 85.8 ± 1.0 |
-| Base policy | | 74 | 38 | 40 | 64 |
+```bash
+WS_TASK=square_d0 python dinowm/build_cache.py               # decoded rollout frames, 17 GB
+TASK=square_d0 STAGE=base bash dinowm/train_wm.sh            # 5 to 10 h on one GPU
+TASK=square_d0 STAGE=cont bash dinowm/train_wm.sh            # continues the base model for as many steps again
+```
 
-Training is not bitwise reproducible across GPUs, so expect a seed to land within a few points, not on the number.
+### 4. 📈 Value model
 
-**Evaluation protocol.** Every evaluation is 100 episodes on environment seeds 10000 to 10099.
+RoboMeter scores the task progress of every rollout frame, and `V` is fitted to those scores.
 
-| | DICE-RL | DSRL | Base policy |
-|---|---|---|---|
-| Action choice | best of 16 base-policy samples, ranked by the run's own evaluator | one noise draw per chunk | one sample per chunk |
-| Checkpoints | every 50k steps | every 25k steps | |
-| Result file | `<run>/evals/<step>.json` | `<run>/evals/<step>.json` | `assets/runs/base_policy/<task>.json` |
+```bash
+cp robometer/env/uv.lock third_party/robometer/ && (cd third_party/robometer && uv sync --frozen)   # once
+bash scripts/fetch_assets.sh --task square_d0 --with robometer       # the fine-tuned RoboMeter, 9.4 GB
+SPOOL=square_d0 bash robometer/serve.sh &                            # 11 GiB of GPU memory; ready when $SPOOL_ROOT/square_d0/READY exists
+WS_TASK=square_d0 python robometer/score_rollouts.py \
+  --spool $SPOOL_ROOT/square_d0 --out $CKPT_ROOT/rm_scores/square_d0/predictions.parquet
+TASK=square_d0 RECIPE=pv4 bash value/fit_v.sh                        # about 8 min
+```
 
-⚠️ The two methods are scored differently. Compare DVD with Direct-Q inside one method, never DICE-RL with DSRL.
+The paper fine-tunes RoboMeter on each task's rollouts. To do that yourself instead of downloading it, follow
+`robometer/finetune/NOTES.md`.
 
-## 🦾 ManiSkill3: LiftPegUpright
+### 5. 🚀 Online refinement and 6. 📊 Evaluation
 
-Same commands with `TASK=lift_peg`, in a second environment with ManiSkill3 and Vulkan rendering.
+The same commands as [above](#-with-the-released-models): `scripts/build_pixel_cache.sh`, `scripts/smoke_train.sh`,
+`scripts/train.sh`, `scripts/eval_all.sh`, `scripts/results_table.py`.
+
+## 🦾 ManiSkill3
+
+`lift_peg` (LiftPegUpright) uses the same commands in a second environment with ManiSkill3:
 
 ```bash
 conda create -n dvd_maniskill3 -c conda-forge python=3.12.14 "ffmpeg=6" -y && conda activate dvd_maniskill3
 pip install --no-deps -r requirements.txt -r requirements-maniskill3.txt
-cp envs/maniskill3/env.sh.example envs/maniskill3/env.sh     # edit its two paths
-source envs/maniskill3/env.sh
+cp envs/maniskill3/env.sh.example envs/maniskill3/env.sh && source envs/maniskill3/env.sh    # edit its two paths first
 
 bash scripts/fetch_assets.sh --task lift_peg
-bash scripts/build_pixel_cache.sh lift_peg                   # 61.7 GB
-G=0 bash scripts/smoke_train.sh dsrl dvd lift_peg            # first: a 2000-step run
-G=0 bash scripts/train.sh dicerl dvd lift_peg 43             # likewise: dicerl q, dsrl dvd, dsrl q
-bash scripts/train_all.sh configs/runs/maniskill3.txt 0      # all 12 runs
-bash scripts/eval_all.sh 0 --watch 600
-python scripts/results_table.py
+bash scripts/build_pixel_cache.sh lift_peg                # 62 GB
+G=0 bash scripts/smoke_train.sh dsrl dvd lift_peg
+G=0 bash scripts/train.sh dsrl dvd lift_peg 43
 ```
 
-✅ Expected, success rate in percent from in-distribution initial states:
-
-| | DSRL + Direct-Q | DSRL + DVD (ours) | DICE-RL + Direct-Q | DICE-RL + DVD (ours) |
-|---|---|---|---|---|
-| This repository's protocol | 75.6 ± 1.9 | 84.3 ± 0.9 | 93.3 | 97.3 |
-| Paper, Table 1 | 80.4 | 88.7 | 94.7 | 95.3 |
-
-- The first row is what `scripts/results_table.py` prints for the original runs: four seeds for DSRL, seed 43 for
-  DICE-RL. The paper's Table 1 used a separate, larger evaluation with in-distribution and out-of-distribution
-  initial states, which is not in this repository yet.
-- `scripts/eval.sh --base-policy` covers the MimicGen tasks only.
-- Container notes: `envs/maniskill3/README.md`.
-
-## 🧪 Ablations and optional stages
-
-```bash
-VALUE_INIT=mc     bash scripts/train.sh dicerl dvd square_d0 43     # value model initialised from Monte Carlo returns
-VALUE_INIT=random bash scripts/train.sh dsrl   dvd square_d0 43     # randomly initialised value model
-bash scripts/train_all.sh configs/runs/ablation_value_init.txt 0    # all 48 runs of that ablation
-```
-
-Every run loads the released base policy, dynamics model and value model. Remaking them is optional and covers
-the MimicGen tasks:
-
-| Stage | Entry point |
-|---|---|
-| Base policy | `prior/train_prior.sh` |
-| Dynamics model (DINO-WM) | `dinowm/train_wm.sh` |
-| RoboMeter fine-tuning and scoring | `robometer/finetune/`, `robometer/score_rollouts.py` |
-| Value model | `value/fit_v.sh` |
-
-Each has a `--print` switch, and `AGENTS.md` section 5.5 is the guide. The real-robot experiments are not in this
-repository.
+⚠️ Not run with this code yet. The from-scratch stages cover the MimicGen tasks only.
 
 ## 📁 Files
 
 ```
 dvd/
+├── scripts/        # install, fetch_assets, build_pixel_cache, train, smoke_train, eval, eval_all, results_table
 ├── configs/        # dicerl/{dvd,q}.sh, dsrl/{dvd,q}.sh, tasks.sh, runs/*.txt (the paper's runs)
-├── scripts/        # env.sh, setup_third_party.sh, fetch_assets.sh, build_pixel_cache.sh,
-│                   # train.sh, train_all.sh, smoke_train.sh, eval.sh, eval_all.sh, results_table.py
-├── rl/             # the RL package online_rl_mimicgen: both trainers, the DVD term, dynamics and value models
-├── envs/           # MimicGen wrapper, ManiSkill3 set-up
-├── eval/           # evaluators: best of 16, base policy
-├── prior/ dinowm/ robometer/ value/    # optional stages
-├── tests/          # CPU tests that tie this code to the code behind the paper's runs
-├── reference/      # the paper's original launchers, kept for provenance
-└── assets/         # models, datasets, caches and runs, created by the scripts
+├── rl/             # the RL package: both trainers, the DVD term, dynamics and value models
+├── prior/ dinowm/ robometer/ value/    # stages 1 to 4
+├── envs/ eval/     # MimicGen and ManiSkill3 set-up, evaluators
+├── tests/ reference/                   # CPU tests, the paper's original launchers
+└── assets/         # everything downloaded or produced
 ```
 
-In the code, the base policy is called `prior` and the dynamics model `wm` or `dino_wm`. Longer guides:
-`AGENTS.md` (every file and known traps) and `environment.md` (installation details and resources).
-
-## 🔬 What has been verified
-
-| | Training machine | Second machine, Square-D0 |
-|---|---|---|
-| `scripts/train.sh` builds the paper's launch arguments for every run | ✅ | |
-| `results_table.py` reproduces the paper's Table 6 from the original runs | ✅ | |
-| CPU tests | ✅ | ✅ |
-| Download and pixel cache | | ✅ |
-| Evaluation of the released policies | | ✅ |
-| Smoke runs, DVD with both methods | | ✅ |
-| Fresh install from `requirements.txt` | ❌ | ❌ |
-| A full 600k-step run | ❌ | ❌ |
-| ManiSkill3 with this code | ❌ | ❌ |
-
-The second machine used an existing environment with the same pinned versions. Run `scripts/smoke_train.sh` first
-on any new machine.
+In the code the base policy is `prior` and the dynamics model is `wm`. More detail: `environment.md` (resources,
+versions) and `AGENTS.md` (every file, known traps). The real-robot experiments are not in this repository.
 
 ## Citation
 
@@ -284,7 +185,6 @@ third-party checkouts and the fetched models and datasets carry their own licens
 
 ## Acknowledgements
 
-This code builds on [LeRobot](https://github.com/huggingface/lerobot), [MimicGen](https://github.com/NVlabs/mimicgen),
+Built on [LeRobot](https://github.com/huggingface/lerobot), [MimicGen](https://github.com/NVlabs/mimicgen),
 [robosuite](https://github.com/ARISE-Initiative/robosuite), [ManiSkill3](https://github.com/haosulab/ManiSkill),
-[DSRL](https://github.com/ajwagen/dsrl) and its stable-baselines3 fork, DICE-RL, DINO-WM, DINOv2 and
-[RoboMeter](https://github.com/robometer/robometer).
+[DSRL](https://github.com/ajwagen/dsrl), DICE-RL, DINO-WM, DINOv2 and [RoboMeter](https://github.com/robometer/robometer).
