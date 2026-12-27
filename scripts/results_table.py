@@ -12,7 +12,7 @@
 Two protocols, never to be mixed in one comparison; both are 100 episodes on env seeds 10000-10099:
 
     DICE-RL   best of 16 base-policy samples ranked by the run's own evaluator, deterministic residual; every 50k
-              checkpoint, scored after the fact (eval/eval_bon16.py)
+              checkpoint, scored after the fact (experiments/eval_bon16.py)
     DSRL      ONE noise draw per chunk, no best-of-N; every 25k checkpoint, scored during the run
               (<run>/evals/<step>.json, mirrored as kind=eval rows of metrics.jsonl)
 
@@ -39,7 +39,7 @@ import statistics
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rl"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from online_rl_mimicgen import legacy  # noqa: E402
 
 TASKS = ("square_d0", "square_d1", "hammer_cleanup_d1", "threading_d0", "lift_peg")

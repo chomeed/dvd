@@ -28,6 +28,6 @@ logs/
 nohup.out
 .venv/
 *.egg-info/
-envs/maniskill3/env.sh
-envs/maniskill3/nvidia_icd.json
+experiments/maniskill3/env.sh
+experiments/maniskill3/nvidia_icd.json
 !configs/runs/

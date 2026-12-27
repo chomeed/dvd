@@ -10,8 +10,8 @@
 # one), the DVD term on 256 rows per update, one update per chunk and no torch.compile.
 # Checkpoints every 50k env steps. The in-loop evaluation is off: scripts/eval_all.sh scores every checkpoint.
 #
-# The argv below is the one the paper's runs were launched with (reference/launchers/launch_dicerl_ab.sh; VALUE_INIT:
-# launch_dicerl_vinit.sh), flag for flag; tests/configs/test_configs.py checks it.
+# The argv below is the one the paper's runs were launched with (dev/reference/launchers/launch_dicerl_ab.sh; VALUE_INIT:
+# launch_dicerl_vinit.sh), flag for flag; dev/tests/configs/test_configs.py checks it.
 
 MODULE=online_rl_mimicgen.train_online
 source "$(dirname "${BASH_SOURCE[0]}")/../tasks.sh"

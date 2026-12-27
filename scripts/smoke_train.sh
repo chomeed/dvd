@@ -14,7 +14,7 @@
 #   both      STEPS = SMOKE_STEPS [2000], SEED = 7 unless SEED is set, run directory $RUNS_ROOT/smoke/<run name>,
 #             WANDB_MODE=disabled (nothing is logged anywhere), --save-freq SMOKE_SAVE [1000]
 #   DICE-RL   nothing else. The in-loop evaluation stays off; afterwards the last checkpoint is scored the paper's way:
-#             python eval/eval_bon16.py --ckpt <last> --episodes SMOKE_EVAL_EPISODES [3]
+#             python experiments/eval_bon16.py --ckpt <last> --episodes SMOKE_EVAL_EPISODES [3]
 #   DSRL      --init-rollout-chunks SMOKE_WARMUP_CHUNKS [32]  (base-policy warm-up: 256 env steps instead of 8000, so
 #             that updates start inside the budget), --async-eval-episodes SMOKE_EVAL_EPISODES [3] and
 #             --async-eval-workers 1 (the run scores its own checkpoints, on 3 episodes instead of 100)
@@ -22,10 +22,10 @@
 # torch.compile where the run compiles. The numbers a smoke run prints mean nothing; only "did every stage happen"
 # does.
 #
-# What it needs: the task's assets, including its pixel cache (python tests/configs/test_configs.py lists what is
+# What it needs: the task's assets, including its pixel cache (python dev/tests/configs/test_configs.py lists what is
 # missing); for DSRL the demo store, which the first DSRL run of a task builds in about 20 min and later runs reuse;
 # for configs/extras/*_distill.sh the task's RoboMeter server. Memory at start-up is the run's own, not smaller (an
-# estimated 31-46 GiB of RAM for DICE-RL + DVD and 23-37 GiB for DICE-RL + Direct-Q; GPU memory as in environment.md).
+# estimated 31-46 GiB of RAM for DICE-RL + DVD and 23-37 GiB for DICE-RL + Direct-Q; GPU memory as in docs/environment.md).
 # About 1 GB of disk.
 #
 # Environment: G=<gpu>; VALUE_INIT; SEED; SMOKE_STEPS, SMOKE_SAVE, SMOKE_EVAL_EPISODES, SMOKE_WARMUP_CHUNKS;
@@ -105,7 +105,7 @@ if [ "$METHOD" = dicerl ]; then
     mkdir -p "$RUN/evals"
     OUT=$RUN/evals/$(basename "$LAST" .pt)
     echo "[smoke] best-of-16 eval of $(basename "$LAST") on $EPISODES episodes (log $OUT.log)"
-    python eval/eval_bon16.py --ckpt "$LAST" --episodes "$EPISODES" --out "$OUT.json" > "$OUT.log" 2>&1 \
+    python experiments/eval_bon16.py --ckpt "$LAST" --episodes "$EPISODES" --out "$OUT.json" > "$OUT.log" 2>&1 \
       || echo "[smoke] the evaluator failed: $(tail -n 1 "$OUT.log")"
   fi
 fi

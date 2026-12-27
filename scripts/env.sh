@@ -12,7 +12,7 @@
 #   CACHE_ROOT       pixel_cache/ wm_frames/ dsrl_demo_store/ hf_datasets/       [$ASSET_ROOT/cache]
 #   SPOOL_ROOT       RoboMeter request/response directories, one per task        [$ASSET_ROOT/spool]
 #   RUNS_ROOT        run directories <run name>/, logs/, prior_train/, smoke/     [$ASSET_ROOT/runs]
-#   THIRD_PARTY      third-party checkouts (environment.md)                      [$CODE_ROOT/third_party]
+#   THIRD_PARTY      third-party checkouts (docs/environment.md)                      [$CODE_ROOT/third_party]
 #   MIMICGEN_ROOT    NVlabs/mimicgen checkout                                    [$THIRD_PARTY/mimicgen]
 #   TASK_ZOO_ROOT    ARISE-Initiative/robosuite-task-zoo checkout                [$THIRD_PARTY/robosuite-task-zoo]
 #   DSRL_ROOT        DSRL checkout holding its stable-baselines3 fork            [$THIRD_PARTY/dsrl]
@@ -23,9 +23,9 @@
 #   CUDA_VISIBLE_DEVICES, MUJOCO_EGL_DEVICE_ID   used as given when G is unset; the EGL device defaults to the
 #                    first CUDA device (robosuite refuses an EGL device that is not a visible CUDA device)
 #   HF_OFFLINE       1 = HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1, as in every reference run; needs the base models
-#                    (environment.md) in the Hugging Face cache already                                           [unset]
+#                    (docs/environment.md) in the Hugging Face cache already                                           [unset]
 #   HF_NAMESPACE     Hugging Face account that hosts the DATASET repositories (the models are in SRL-shared/dvd); read by scripts/fetch_assets.py
-#                    and robometer/finetune/train_lora.sh (environment.md, section 5)                        [chomeed]
+#                    and pretrain/robometer/finetune/train_lora.sh (docs/environment.md, section 5)                        [chomeed]
 #   WANDB_PROJECT    [dvd]        WANDB_MODE   [offline]   (the reference campaign logged online to post_iclr2027)
 # Fixed here (the code reads them at import; a different value silently changes shapes or rendering)
 #   PIXEL_IMG=224    side of every camera image; the pixel encoder defaults to 84 without it
@@ -39,11 +39,11 @@
 #   TRAIN_ONLINE_DRYRUN, RUN_PRINT_ARGV, VALUE_INIT   scripts/train.sh
 #   EVAL_BON16, EVAL_ARGS, MIN_AGE, MAX_TRIES      scripts/eval_all.sh
 #   DATASET, OUT     python -m online_rl_mimicgen.pixel_cache (scripts/build_pixel_cache.sh TASK sets both)
-#   SMOKE_STEPS, SMOKE_SAVE, SMOKE_EVAL_EPISODES, SMOKE_WARMUP_CHUNKS   scripts/smoke_train.sh (SMOKE_STEPS also prior/train_prior.sh)
-#   HF_DATASETS_CACHE   prior/train_prior.sh STAGE=train: the datasets library's Arrow cache [$CACHE_ROOT/hf_datasets]
-#   WS_TASK          dinowm/ and value/ scripts (mandatory there)
-#   LIVE_TREE, LEGACY_RUNS   tests/ (optional inputs from the reference machine)
-# Switches of a single script in prior/, dinowm/, value/, robometer/ or eval/ are listed in that script's header.
+#   SMOKE_STEPS, SMOKE_SAVE, SMOKE_EVAL_EPISODES, SMOKE_WARMUP_CHUNKS   scripts/smoke_train.sh (SMOKE_STEPS also pretrain/prior/train_prior.sh)
+#   HF_DATASETS_CACHE   pretrain/prior/train_prior.sh STAGE=train: the datasets library's Arrow cache [$CACHE_ROOT/hf_datasets]
+#   WS_TASK          pretrain/dinowm/ and pretrain/value/ scripts (mandatory there)
+#   LIVE_TREE, LEGACY_RUNS   dev/tests/ (optional inputs from the reference machine)
+# Switches of a single script in pretrain/prior/, pretrain/dinowm/, pretrain/value/, pretrain/robometer/ or experiments/ are listed in that script's header.
 
 _here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 if [ -n "${CODE_ROOT:-}" ] && [ "$CODE_ROOT" != "$_here" ] && ! [ "$CODE_ROOT" -ef "$_here" ]; then
@@ -67,7 +67,7 @@ export WANDB_PROJECT=${WANDB_PROJECT:-dvd}
 export WANDB_MODE=${WANDB_MODE:-offline}
 
 # This repository's packages first, then the source checkouts; an installed copy of any of them is shadowed.
-_path=$CODE_ROOT/rl:$CODE_ROOT/envs/lerobot_env_mimicgen/src:$CODE_ROOT/dinowm
+_path=$CODE_ROOT/src:$CODE_ROOT/experiments/mimicgen/src:$CODE_ROOT/pretrain/dinowm
 if [ -n "${ROBOSUITE_ROOT:-}" ]; then _path=$_path:$ROBOSUITE_ROOT; fi
 _path=$_path:$MIMICGEN_ROOT:$TASK_ZOO_ROOT
 case "${PYTHONPATH:-}" in

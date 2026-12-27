@@ -50,7 +50,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rl"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from online_rl_mimicgen import legacy  # noqa: E402  (runs of the pre-rename research code are read through it)
 
 # set by main() from the arguments / the scripts/env.sh roots

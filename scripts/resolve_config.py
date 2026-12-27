@@ -4,7 +4,7 @@
     python scripts/resolve_config.py --help
 
 Used by scripts/train.sh and scripts/smoke_train.sh under TRAIN_ONLINE_DRYRUN=1 for the DSRL trainer, which has no dry
-run of its own, and by tests/configs/test_configs.py for both trainers. It calls the trainers' own argument code and
+run of its own, and by dev/tests/configs/test_configs.py for both trainers. It calls the trainers' own argument code and
 nothing else:
 
   online_rl_mimicgen.train_online         parse_args() -> TrainConfig, serialised as the trainer's own dry run does
@@ -14,7 +14,7 @@ nothing else:
 
 No environment, model, run directory or wandb run is created. The DICE-RL trainer resolves the newest checkpoint
 directory below --base-output, so that prior must exist; nothing else is read from the asset roots. This checkout's
-rl/ is put first on sys.path, so the result never comes from another copy of the code. Needs the main environment
+src/ is put first on sys.path, so the result never comes from another copy of the code. Needs the main environment
 (torch) and, for DSRL, DSRL_ROOT (scripts/env.sh sets it).
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ import json
 import sys
 from pathlib import Path
 
-RL = Path(__file__).resolve().parents[1] / "rl"
+RL = Path(__file__).resolve().parents[1] / "src"
 DICE_RL = "online_rl_mimicgen.train_online"
 DSRL = "online_rl_mimicgen.baselines.dsrl_dino"
 EPILOG = f"""modules:
@@ -43,7 +43,7 @@ exit status: 0 and one "DRYRUN_CONFIG <json>" line on stdout; 2 on a usage error
 
 
 def _use_this_tree() -> None:
-    """Import online_rl_mimicgen from this checkout's rl/, whatever PYTHONPATH says, and prove it."""
+    """Import online_rl_mimicgen from this checkout's src/, whatever PYTHONPATH says, and prove it."""
     if sys.path[:1] != [str(RL)]:
         sys.path.insert(0, str(RL))
     import online_rl_mimicgen

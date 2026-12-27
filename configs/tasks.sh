@@ -16,7 +16,7 @@
 #   square_d0, hammer_cleanup_d1 and lift_peg, and from the refit on failure-cut RoboMeter labels (V_PV4 + "_seg") on
 #   square_d1 and threading_d0. V_MC is the Monte Carlo return fit of the value-initialisation ablation.
 # DEMO_DATASET and PIXEL_CACHE_FILE are not passed to the trainers, which derive the same two paths from the roots
-# (TASKS in rl/online_rl_mimicgen/common.py); they are here for scripts/build_pixel_cache.sh and the tests.
+# (TASKS in src/online_rl_mimicgen/common.py); they are here for scripts/build_pixel_cache.sh and the tests.
 # SPOOL is the request/response directory of the task's RoboMeter server. Only configs/extras/*_distill.sh use it;
 # the DSRL + DVD config passes it as an inert flag, as the paper's runs did.
 

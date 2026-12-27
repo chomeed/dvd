@@ -11,7 +11,7 @@
 #   robometer/robometer                  RoboMeter (only for configs/extras/*_distill.sh and offline labelling)
 #
 # A checkout that exists is left alone; its commit is checked. NOT EXECUTED on the reference machine, where the same
-# checkouts were already in place (environment.md): --print shows the commands.
+# checkouts were already in place (docs/environment.md): --print shows the commands.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 PRINT=${1:-}

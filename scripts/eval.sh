@@ -5,11 +5,11 @@
 #   bash scripts/eval.sh --base-policy TASK [--out JSON] [--episodes 100] [--seed-start 10000] [evaluator options]
 #
 #   CHECKPOINT           a DICE-RL checkpoint <run>/checkpoints/<step>.pt   -> best of 16 base-policy samples, ranked by
-#                                                                             the run's own evaluator (eval/eval_bon16.py)
+#                                                                             the run's own evaluator (experiments/eval_bon16.py)
 #                        a DSRL checkpoint   <run>/checkpoints/<step>.zip  -> ONE noise draw per chunk, no best-of-N
 #                                                                             (online_rl_mimicgen.baselines.eval_dsrl_ckpt)
 #                        or a released one: $CKPT_ROOT/refined_policies/<sim>/<task>/<method>_<evaluator>/seed<N>/<step>.pt|.zip
-#   --base-policy TASK   the frozen base policy alone, one sample per chunk (eval/eval_prior.py; MimicGen tasks)
+#   --base-policy TASK   the frozen base policy alone, one sample per chunk (experiments/eval_prior.py; MimicGen tasks)
 #   --out JSON           result file [<run>/evals/<step>.json; for --base-policy: $RUNS_ROOT/base_policy/<task>.json]
 #
 # The two refinement methods are scored with different protocols; name the protocol whenever a number is quoted.
@@ -50,7 +50,7 @@ require_this_tree
 if [ -n "$BASE" ]; then
   OUT=${OUT:-$RUNS_ROOT/base_policy/$BASE.json}
   mkdir -p "$(dirname "$OUT")"
-  exec python eval/eval_prior.py --task "$BASE" --out "$OUT" ${ARGS[@]+"${ARGS[@]}"}
+  exec python experiments/eval_prior.py --task "$BASE" --out "$OUT" ${ARGS[@]+"${ARGS[@]}"}
 fi
 
 DIR=$(dirname "$CKPT"); STEM=$(basename "${CKPT%.*}")
@@ -60,7 +60,7 @@ mkdir -p "$(dirname "$OUT")"
 if [ -f "$RUN/config.json" ] && grep -q '"task": *"lift_peg"' "$RUN/config.json"; then require_maniskill3; fi
 case $CKPT in
   *.pt)
-    exec python eval/eval_bon16.py --ckpt "$CKPT" --out "$OUT" ${ARGS[@]+"${ARGS[@]}"} ;;
+    exec python experiments/eval_bon16.py --ckpt "$CKPT" --out "$OUT" ${ARGS[@]+"${ARGS[@]}"} ;;
   *.zip)
     CONFIG=()
     case " ${ARGS[*]-} " in *" --config "*) ;; *) CONFIG=(--config "$RUN/config.json") ;; esac

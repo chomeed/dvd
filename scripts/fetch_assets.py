@@ -16,7 +16,7 @@ What a tier holds (each tier includes the one before it; sizes for all five task
   train    [default] run online RL                                                                   about 5.5 GB more
            the whole demo dataset. The demo pixel cache (46-86 GB per task) is then built locally:
            bash scripts/build_pixel_cache.sh TASK
-  offline  refit dynamics models and value models, retrain base policies (AGENTS.md, section 5.5)       about 1.3 GB more
+  offline  refit dynamics models and value models, retrain base policies (docs/AGENTS.md, section 5.5)       about 1.3 GB more
            the base policy's rollout datasets, the RoboMeter score tables, the base dynamics models that only the
            value-model fits read. MimicGen tasks only; these still come from the older per-asset repositories
 
@@ -49,7 +49,7 @@ The model repository and the LiftPegUpright demo dataset are public. Three of th
 most of the offline tier are private as of 2026-12-24: log in first with an account that can read them
 (`hf auth login`, or HF_TOKEN). Nothing is ever uploaded, and nothing outside the target paths, the Hugging Face cache
 and a .fetch_tmp_* staging directory next to each target is written. An interrupted download resumes on the next call.
-Afterwards:  python tests/configs/test_configs.py     (test_installed_assets lists what a run still misses)
+Afterwards:  python dev/tests/configs/test_configs.py     (test_installed_assets lists what a run still misses)
 """
 from __future__ import annotations
 
@@ -70,8 +70,8 @@ MODEL_REPO = "SRL-shared/dvd"                       # the paper's models, one fo
 MODEL_REVISION = ""                                 # "" = the repository's head (not pinned yet)
 RECORDED = "2026-12-24"
 
-# Per task: what configs/tasks.sh, rl/online_rl_mimicgen/common.py (TASKS), dinowm/common_ws.py (ROLLOUTS) and
-# robometer/teachers.sh name. `hub` is the task's folder in MODEL_REPO. Revisions and sizes of the dataset
+# Per task: what configs/tasks.sh, src/online_rl_mimicgen/common.py (TASKS), pretrain/dinowm/common_ws.py (ROLLOUTS) and
+# pretrain/robometer/teachers.sh name. `hub` is the task's folder in MODEL_REPO. Revisions and sizes of the dataset
 # repositories are those recorded on 2026-10-12 (MimicGen) and 2026-12-03 (ManiSkill3).
 TASKS = {
     "square_d0": dict(
@@ -244,10 +244,10 @@ def table() -> list[Item]:
                         note="target of the RoboMeter-progress fit, row set of the Monte Carlo fit"))
         out.append(Item(offline, "dataset", task, "9-D state copy of the demo dataset (base-policy training only)", "build",
                         "DATA_ROOT", f"{demo}_robotstate9",
-                        note=f"TASK={task} STAGE=data bash prior/train_prior.sh   (CPU, seconds; needs the whole demo dataset)"))
+                        note=f"TASK={task} STAGE=data bash pretrain/prior/train_prior.sh   (CPU, seconds; needs the whole demo dataset)"))
         out.append(Item(offline, "cache", task, "base-policy rollout frame cache", "build", "CACHE_ROOT",
                         f"wm_frames/{task}_frames_u8.npy", mb=t["frames_gb"] * 1000,
-                        note=f"WS_TASK={task} python dinowm/build_cache.py   (about 30 s; needs both rollout datasets)"))
+                        note=f"WS_TASK={task} python pretrain/dinowm/build_cache.py   (about 30 s; needs both rollout datasets)"))
     out.append(Item(train_up, "cache", None, "DSRL demo stores (0.6-1.2 GB per task)", "build", "CACHE_ROOT", "dsrl_demo_store",
                     note="(nothing to run) the first DSRL run of a task builds its store in about 20 min; ahead of time: "
                          "python -m online_rl_mimicgen.baselines.build_demo_store. Stores are not portable between machines"))
@@ -473,7 +473,7 @@ def handle(item: Item, target: Path, source_of, namespace: str, report_only: boo
             head, _ = origin.listing(item)
             if head != item.revision:
                 origin.warnings.append(f"{item.repo}: its head is now {head[:12]}; the paper's runs used "
-                                       f"{item.revision[:12]} (environment.md)")
+                                       f"{item.revision[:12]} (docs/environment.md)")
         return source, item.mb, state, bucket, item.mb if bucket == "to fetch" else 0.0
 
     present = exists(target)                                 # kind build
@@ -585,7 +585,7 @@ def main() -> int:
         print("local steps still to run:")
         for line in dict.fromkeys(steps):
             print(f"  {line}")
-    print("then check what a run still misses:  python tests/configs/test_configs.py")
+    print("then check what a run still misses:  python dev/tests/configs/test_configs.py")
     if totals["failed"]:
         return 1
     if args.check and (totals["to fetch"] or totals["incomplete"]):

@@ -4,7 +4,7 @@
 #
 #   bash scripts/train.sh dsrl q TASK SEED [STEPS]
 #
-# The argv is the one the paper's runs were launched with (reference/launchers/launch_hammer_dsrl.sh, ARM=q).
+# The argv is the one the paper's runs were launched with (dev/reference/launchers/launch_hammer_dsrl.sh, ARM=q).
 
 source "$(dirname "${BASH_SOURCE[0]}")/_common.sh"
 if [ -n "${VALUE_INIT:-}" ]; then

@@ -40,7 +40,7 @@ the budget enters no schedule.
 distillation: the value model is also regressed on fresh RoboMeter progress scores of the policy's own episodes.
 They need the task's RoboMeter model (`bash scripts/fetch_assets.sh --task TASK --with robometer`) served for the
 whole run (`bash scripts/robometer_teacher.sh start TASK`, in RoboMeter's own Python 3.10 environment;
-`environment.md`, section 4). Reference runs exist for DICE-RL on the four MimicGen tasks and for DSRL on square_d0
+`docs/environment.md`, section 4). Reference runs exist for DICE-RL on the four MimicGen tasks and for DSRL on square_d0
 and hammer_cleanup_d1; final success (the metric of `scripts/results_table.py`, 3 seeds): DICE-RL 91.9 / 57.1 /
 56.2 / 89.3 on Square-D0 / Square-D1 / HammerCleanup-D1 / Threading-D0, DSRL 90.7 on Square-D0 and 56.3 on
 HammerCleanup-D1.
@@ -48,13 +48,13 @@ HammerCleanup-D1.
 ## How the configs are tied to the paper's runs
 
 The argument list of each config is the one of the launcher the paper's runs were started with
-(`reference/launchers/`, `reference/maniskill3/`), token for token, with the method's flags spelled `dvd` (the
+(`dev/reference/launchers/`, `dev/reference/maniskill3/`), token for token, with the method's flags spelled `dvd` (the
 research code said `svg`) and the paths taken from the roots of `scripts/env.sh`. Only the run name differs: a run is
 named `<method>_<evaluator>[_mcinit|_randinit|_distill]_<task>_<steps/1000>k_s<seed>`, and that name is also its
-wandb group stem. `tests/configs/test_configs.py` checks every config against golden files generated from those
-launchers and against the `config.json` of the reference runs; `tests/configs/_cells.py` maps each golden file
+wandb group stem. `dev/tests/configs/test_configs.py` checks every config against golden files generated from those
+launchers and against the `config.json` of the reference runs; `dev/tests/configs/_cells.py` maps each golden file
 (named after the launcher's arm: `ours`, `oursmc`, `randv`, `oursdist`, ...) to the command above.
 
 Two behaviours of the base policy are part of every MimicGen number and are not configurable: it is conditioned on
-the task id string (not the instruction sentence) and on a duplicated current frame (`AGENTS.md`, section 8). On
+the task id string (not the instruction sentence) and on a duplicated current frame (`docs/AGENTS.md`, section 8). On
 LiftPegUpright the base policy is conditioned on its training sentence.

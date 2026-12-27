@@ -7,7 +7,7 @@
 #   bash scripts/robometer_teacher.sh check TASK     # exit 0 if a teacher answers a 16-frame test clip within 120 s
 #   bash scripts/robometer_teacher.sh show  TASK     # print the server command (LoRA, spool, instruction sentence)
 #
-# `start` and `show` are robometer/serve.sh for the task's online teacher (SPOOL=<task>); robometer/teachers.sh says
+# `start` and `show` are pretrain/robometer/serve.sh for the task's online teacher (SPOOL=<task>); pretrain/robometer/teachers.sh says
 # which LoRA that is and where it is read from. `check` is what scripts/train_all.sh asks before a distilling run.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -16,8 +16,8 @@ ACTION=$1; TASK=$2
 source "$CODE_ROOT/configs/tasks.sh"          # validates TASK, sets SPOOL
 
 case $ACTION in
-  start) SPOOL=$TASK exec bash "$CODE_ROOT/robometer/serve.sh" ;;
-  show)  SPOOL=$TASK exec bash "$CODE_ROOT/robometer/serve.sh" --print ;;
+  start) SPOOL=$TASK exec bash "$CODE_ROOT/pretrain/robometer/serve.sh" ;;
+  show)  SPOOL=$TASK exec bash "$CODE_ROOT/pretrain/robometer/serve.sh" --print ;;
   check)
     [ -d "$SPOOL/req" ] && [ -d "$SPOOL/res" ] || { echo "no teacher has served $SPOOL yet" >&2; exit 1; }
     SPOOL_DIR=$SPOOL exec python - <<'PY'

@@ -6,7 +6,7 @@
 # a checkpoint is saved and scored in the background: 100 episodes, env seeds 10000-10099, ONE noise draw per chunk
 # (no best-of-N), written to <run>/evals/<step>.json and to metrics.jsonl.
 #
-# COMMON and dsrl_dvd_args are the argv of the paper's runs (reference/launchers/launch_hammer_dsrl.sh), flag for flag.
+# COMMON and dsrl_dvd_args are the argv of the paper's runs (dev/reference/launchers/launch_hammer_dsrl.sh), flag for flag.
 
 MODULE=online_rl_mimicgen.baselines.dsrl_dino
 source "$(dirname "${BASH_SOURCE[0]}")/../tasks.sh"

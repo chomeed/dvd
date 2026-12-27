@@ -4,7 +4,7 @@
 #   bash scripts/install.sh [ENV_NAME]        ENV_NAME defaults to dvd
 #
 # Needs conda and git. Installing works on any Linux machine. Training and evaluation need one NVIDIA GPU with EGL
-# rendering (environment.md has the versions, the resources of a run and the EGL note for containers).
+# rendering (docs/environment.md has the versions, the resources of a run and the EGL note for containers).
 set -euo pipefail
 ENV=${1:-dvd}
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -26,7 +26,7 @@ conda deactivate && conda activate "$ENV"
 pip install --no-deps -r requirements.txt
 bash scripts/setup_third_party.sh     # MimicGen, robosuite-task-zoo, DSRL's stable-baselines3 fork, RoboMeter
 python -c "import torch, torchcodec; print('torch', torch.__version__, '| torchcodec', torchcodec.__version__, 'loads ffmpeg')"
-bash tests/run_all.sh                 # CPU only, about 4 min; must end with "0 fail"
+bash dev/tests/run_all.sh                 # CPU only, about 4 min; must end with "0 fail"
 
 command -v nvidia-smi >/dev/null || echo "NOTE: no NVIDIA GPU on this machine. Training and evaluation need one."
 echo "Installed. Next: conda activate $ENV"

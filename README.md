@@ -15,10 +15,10 @@ so there are two ways to run it:
 
 | | Stage | In the paper | Command |
 |---|---|---|---|
-| 1 | 🤖 Base policy | Problem Setup | `prior/train_prior.sh` |
+| 1 | 🤖 Base policy | Problem Setup | `pretrain/prior/train_prior.sh` |
 | 2 | 🎬 Offline rollouts | Initialization data | `record_rollouts` |
-| 3 | 🌍 Dynamics model `f` | One-Step Latent Dynamics Model | `dinowm/train_wm.sh` |
-| 4 | 📈 Value model `V` | State-Value Model | `robometer/`, `value/fit_v.sh` |
+| 3 | 🌍 Dynamics model `f` | One-Step Latent Dynamics Model | `pretrain/dinowm/train_wm.sh` |
+| 4 | 📈 Value model `V` | State-Value Model | `pretrain/robometer/`, `pretrain/value/fit_v.sh` |
 | 5 | 🚀 Online refinement | Online Policy Refinement | `scripts/train.sh` |
 | 6 | 📊 Evaluation | Tasks and Evaluation Protocol | `scripts/eval.sh` |
 
@@ -68,7 +68,7 @@ python scripts/results_table.py                         # your success rates nex
 
 `train.sh METHOD EVALUATOR TASK SEED` takes `dicerl` or `dsrl`, then `dvd` (ours) or `q` (Direct-Q).
 
-- A run needs up to 37 GiB of GPU memory and 110 GiB of RAM: `environment.md` has the numbers per run.
+- A run needs up to 37 GiB of GPU memory and 110 GiB of RAM: `docs/environment.md` has the numbers per run.
 - DSRL runs score their own checkpoints while they train, so they skip `eval_all.sh`.
 - The paper's runs: `bash scripts/train_all.sh configs/runs/mimicgen.txt 0` (48 runs, seeds 43, 44, 45).
 - DICE-RL and DSRL are scored differently. Compare DVD with Direct-Q inside one method.
@@ -85,11 +85,11 @@ move them away first: stages 3 and 4 write to the same paths.
 ### 1. 🤖 Base policy
 
 ```bash
-bash scripts/fetch_assets.sh --task square_d0 --only base,dataset    # demonstrations and the frozen encoders
-TASK=square_d0 STAGE=data    bash prior/train_prior.sh               # 9-D state copy of the demonstrations
-TASK=square_d0 STAGE=train   bash prior/train_prior.sh               # one GPU, 40 GiB, about 4 h
-TASK=square_d0 STAGE=install bash prior/train_prior.sh               # into $CKPT_ROOT/priors/
-G=0 bash scripts/eval.sh --base-policy square_d0                     # ✅ the released one scores about 72%
+bash scripts/fetch_assets.sh --task square_d0 --only base,dataset     # demonstrations and the frozen encoders
+TASK=square_d0 STAGE=data    bash pretrain/prior/train_prior.sh       # 9-D state copy of the demonstrations
+TASK=square_d0 STAGE=train   bash pretrain/prior/train_prior.sh       # one GPU, 40 GiB, about 4 h
+TASK=square_d0 STAGE=install bash pretrain/prior/train_prior.sh       # into $CKPT_ROOT/priors/
+G=0 bash scripts/eval.sh --base-policy square_d0                      # ✅ the released one scores about 72%
 ```
 
 ### 2. 🎬 Offline rollouts
@@ -108,9 +108,9 @@ Or download the released ones: `bash scripts/fetch_assets.sh --task square_d0 --
 ### 3. 🌍 Dynamics model
 
 ```bash
-WS_TASK=square_d0 python dinowm/build_cache.py               # decoded rollout frames, 17 GB
-TASK=square_d0 STAGE=base bash dinowm/train_wm.sh            # 5 to 10 h on one GPU
-TASK=square_d0 STAGE=cont bash dinowm/train_wm.sh            # continues the base model for as many steps again
+WS_TASK=square_d0 python pretrain/dinowm/build_cache.py         # decoded rollout frames, 17 GB
+TASK=square_d0 STAGE=base bash pretrain/dinowm/train_wm.sh      # 5 to 10 h on one GPU
+TASK=square_d0 STAGE=cont bash pretrain/dinowm/train_wm.sh      # continues the base model for as many steps again
 ```
 
 ### 4. 📈 Value model
@@ -118,16 +118,16 @@ TASK=square_d0 STAGE=cont bash dinowm/train_wm.sh            # continues the bas
 RoboMeter scores the task progress of every rollout frame, and `V` is fitted to those scores.
 
 ```bash
-cp robometer/env/uv.lock third_party/robometer/ && (cd third_party/robometer && uv sync --frozen)   # once
-bash scripts/fetch_assets.sh --task square_d0 --with robometer       # the fine-tuned RoboMeter, 9.4 GB
-SPOOL=square_d0 bash robometer/serve.sh &                            # 11 GiB of GPU memory; ready when $SPOOL_ROOT/square_d0/READY exists
-WS_TASK=square_d0 python robometer/score_rollouts.py \
+cp pretrain/robometer/env/uv.lock third_party/robometer/ && (cd third_party/robometer && uv sync --frozen)   # once
+bash scripts/fetch_assets.sh --task square_d0 --with robometer    # the fine-tuned RoboMeter, 9.4 GB
+SPOOL=square_d0 bash pretrain/robometer/serve.sh &                # 11 GiB of GPU memory; ready when $SPOOL_ROOT/square_d0/READY exists
+WS_TASK=square_d0 python pretrain/robometer/score_rollouts.py \
   --spool $SPOOL_ROOT/square_d0 --out $CKPT_ROOT/rm_scores/square_d0/predictions.parquet
-TASK=square_d0 RECIPE=pv4 bash value/fit_v.sh                        # about 8 min
+TASK=square_d0 RECIPE=pv4 bash pretrain/value/fit_v.sh            # about 8 min
 ```
 
 The paper fine-tunes RoboMeter on each task's rollouts. To do that yourself instead of downloading it, follow
-`robometer/finetune/NOTES.md`.
+`pretrain/robometer/finetune/NOTES.md`.
 
 ### 5. 🚀 Online refinement and 6. 📊 Evaluation
 
@@ -141,7 +141,7 @@ The same commands as [above](#-with-the-released-models): `scripts/build_pixel_c
 ```bash
 conda create -n dvd_maniskill3 -c conda-forge python=3.12.14 "ffmpeg=6" -y && conda activate dvd_maniskill3
 pip install --no-deps -r requirements.txt -r requirements-maniskill3.txt
-cp envs/maniskill3/env.sh.example envs/maniskill3/env.sh && source envs/maniskill3/env.sh    # edit its two paths first
+cp experiments/maniskill3/env.sh.example experiments/maniskill3/env.sh && source experiments/maniskill3/env.sh    # edit its two paths first
 
 bash scripts/fetch_assets.sh --task lift_peg
 bash scripts/build_pixel_cache.sh lift_peg                # 62 GB
@@ -157,15 +157,16 @@ G=0 bash scripts/train.sh dsrl dvd lift_peg 43
 dvd/
 ├── scripts/        # install, fetch_assets, build_pixel_cache, train, smoke_train, eval, eval_all, results_table
 ├── configs/        # dicerl/{dvd,q}.sh, dsrl/{dvd,q}.sh, tasks.sh, runs/*.txt (the paper's runs)
-├── rl/             # the RL package: both trainers, the DVD term, dynamics and value models
-├── prior/ dinowm/ robometer/ value/    # stages 1 to 4
-├── envs/ eval/     # MimicGen and ManiSkill3 set-up, evaluators
-├── tests/ reference/                   # CPU tests, the paper's original launchers
+├── src/            # the RL package: both trainers, the DVD term, dynamics and value models
+├── pretrain/       # stages 1 to 4: prior/, dinowm/, robometer/, value/
+├── experiments/    # evaluators, the MimicGen wrapper, ManiSkill3 set-up
+├── docs/           # environment.md (resources, versions), AGENTS.md (every file, known traps)
+├── dev/            # CPU tests, the paper's original launchers
 └── assets/         # everything downloaded or produced
 ```
 
-In the code the base policy is `prior` and the dynamics model is `wm`. More detail: `environment.md` (resources,
-versions) and `AGENTS.md` (every file, known traps). The real-robot experiments are not in this repository.
+In the code the base policy is `prior` and the dynamics model is `wm`. The real-robot experiments are not in this
+repository.
 
 ## Citation
 

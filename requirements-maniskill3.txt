@@ -7,7 +7,7 @@
 # --no-deps is required here too: mani_skill 3.0.0b15 would otherwise pull its own torch and gymnasium. These are
 # the pins of the environment the LiftPegUpright runs on the reference machine used (a copy of the main environment
 # plus these packages; the demonstration dataset itself was rendered with mani_skill 3.0.1 / sapien 3.0.3, see
-# envs/maniskill3/README.md). Not installed into a clean environment yet.
+# experiments/maniskill3/README.md). Not installed into a clean environment yet.
 #
 mani_skill==3.0.0b15
 sapien==3.0.0b1

@@ -12,7 +12,7 @@
 #
 # For every <run>/checkpoints/<step>.pt with step > 0, lowest step first across the runs, one eval at a time:
 #
-#   python eval/eval_bon16.py --ckpt <run>/checkpoints/<step>.pt --episodes 100 --out <run>/evals/<step>.json
+#   python experiments/eval_bon16.py --ckpt <run>/checkpoints/<step>.pt --episodes 100 --out <run>/evals/<step>.json
 #
 # i.e. the protocol of every DICE-RL number: 100 episodes, env seeds 10000-10099, best of 16 base-policy samples ranked
 # by the run's own evaluator (gamma^8 V(f) for DVD, min-Q for Direct-Q), deterministic residual. Output of an eval: <run>/evals/<step>.log.
@@ -22,7 +22,7 @@
 #   - a failed eval is retried on later passes, MAX_TRIES [3] attempts per checkpoint (marker <run>/evals/<step>.failed);
 #     an interrupted eval resumes from <step>.partial.json unless that file predates the checkpoint
 # Nothing here deletes or rewrites a checkpoint, and nothing stops a process.
-# EVAL_BON16 overrides the evaluator script [$CODE_ROOT/eval/eval_bon16.py]; EVAL_ARGS adds arguments to it.
+# EVAL_BON16 overrides the evaluator script [$CODE_ROOT/experiments/eval_bon16.py]; EVAL_ARGS adds arguments to it.
 set -uo pipefail
 shopt -s nullglob
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -31,7 +31,7 @@ export G=$1; shift
 WATCH=0
 if [ "${1:-}" = --watch ]; then WATCH=${2:?--watch needs SECONDS}; shift 2; fi
 source "$HERE/env.sh"
-EVAL=${EVAL_BON16:-$CODE_ROOT/eval/eval_bon16.py}
+EVAL=${EVAL_BON16:-$CODE_ROOT/experiments/eval_bon16.py}
 MIN_AGE=${MIN_AGE:-300}; MAX_TRIES=${MAX_TRIES:-3}
 [ -f "$EVAL" ] || { echo "no evaluator at $EVAL" >&2; exit 2; }
 export WANDB_MODE=disabled OMP_NUM_THREADS=${OMP_NUM_THREADS:-2} MKL_NUM_THREADS=${MKL_NUM_THREADS:-2}
