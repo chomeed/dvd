@@ -1,14 +1,13 @@
 # DVD: Online Robot Policy Refinement via Dynamics–Value Decomposition
 
-Code for the ICLR 2027 paper. Models: [huggingface.co/SRL-shared/dvd](https://huggingface.co/SRL-shared/dvd).
+Code for the ICLR 2027 paper. Models: [huggingface.co/chomeed/dvd](https://huggingface.co/chomeed/dvd).
 
-DVD refines a frozen base policy with online RL. In place of a Q-function it uses a **dynamics model** `f` and a
-**value model** `V`, and the policy ascends `γ⁸ V(f(s, a))`.
+DVD refines a frozen base policy with online RL. In place of a Q-function it uses a **dynamics model** $f$ and a
+**value model** $V$, and the policy ascends $\gamma^{H} V(f(s, \mathbf{a}))$ for an action chunk $\mathbf{a}$ of $H$ actions.
 
 ## 🧭 Overview
 
-The code follows the paper's Approach section, stage by stage. Every stage has a released result on Hugging Face,
-so there are two ways to run it:
+Every stage has a released result on Hugging Face, so there are two ways to run it:
 
 - ⚡ **[With the released models](#-with-the-released-models)**: download stages 1 to 4, then evaluate or refine.
 - 🧱 **[From scratch](#-from-scratch)**: make every stage yourself.
