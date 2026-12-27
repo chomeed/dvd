@@ -340,7 +340,7 @@ def code_md5s() -> dict:
         if not f or not f.endswith(".py"):
             continue
         p = Path(f).resolve()
-        if p.is_relative_to(REPO):
+        if p.is_relative_to(REPO) and p.is_file():   # torch.ops reports __file__ = "_ops.py", which resolves into the cwd
             out[str(p.relative_to(REPO))] = md5_file(p)
         elif p.is_relative_to(lr / "policies/multi_task_dit") or p in (lr / "processor/tokenizer_processor.py",
                                                                         lr / "envs/utils.py"):
