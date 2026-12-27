@@ -22,7 +22,7 @@ file to today's command, and the argv comparison is token for token except the r
 `test_resolved_config_maniskill3` (the four LiftPegUpright runs against `golden/maniskill3/`, the configurations
 their reference runs logged; `configs/make_golden_maniskill3.py`), `test_value_init_dicerl`,
 `test_paper_configs_train_v_by_td_only`, `test_run_lists`; `test_fetch_table_matches_configs` checks the table of
-the model repository `SRL-shared/dvd`. `rl/test_source_parity.py` knows `maniskill.py` as a new-only module (73
+the model repository `chomeed/dvd`. `rl/test_source_parity.py` knows `maniskill.py` as a new-only module (73
 hunks). Last measured (2026-12-24): fresh clone 51 pass, 31 skip, 0 fail; reference machine
 with all inputs and the models installed from a copy of the Hub repository 81 pass, 1 skip (the GPU test), 0 fail.
 

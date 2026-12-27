@@ -17,7 +17,7 @@ everything is, how to reproduce the results on another machine, and which traps 
 > | `scripts/run_campaign.sh`, `configs/campaign/*.txt` | `scripts/train_all.sh`, `configs/runs/*.txt` (the paper's runs; all seeds at 600k) |
 > | `scripts/eval_loop.sh`, `scripts/eval_dsrl.sh` | `scripts/eval_all.sh`; `scripts/eval.sh CHECKPOINT` for one DICE-RL or DSRL checkpoint, `scripts/eval.sh --base-policy TASK` |
 > | run names `dicerl-dvd_<task>_dpinitvtd_tdonly_600k_s43`, `dsrl-na-dvd1.0_<task>_..._s43` | `<method>_<evaluator>_<task>_600k_s<seed>`; the old names are those of the reference runs and of the golden files |
-> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: every model comes from the public repository `SRL-shared/dvd`, including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. Only the demo datasets and the offline tier still come from `$HF_NAMESPACE` |
+> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: every model comes from the public repository `chomeed/dvd`, including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. Only the demo datasets and the offline tier still come from `$HF_NAMESPACE` |
 > | four tasks | five: `lift_peg` (ManiSkill3 LiftPegUpright) is a task of `src/online_rl_mimicgen/maniskill.py`; `dev/reference/maniskill3/` holds what the reference runs used |
 > | "campaign", "cell", "arm", "prior", "world model", "V", "Q" | the paper's runs; method x evaluator x task; evaluator or variant; base policy; dynamics model; value model; Direct-Q |
 > | `envs/robotwin/` | `dev/reference/robotwin_setup/` (RoboTwin is not part of the paper) |
@@ -285,7 +285,7 @@ variables; the entry points under `src/` document theirs through `--help`.
 | `scripts/setup_third_party.sh` (E) | clone the four source checkouts at their pinned commits |
 | `scripts/results_table.py` (E) | final success per method, evaluator, task and seed (the metric of the paper's Table 6), next to the paper's numbers |
 | `scripts/wandb_eval_mirror.py` (E) | copy DICE-RL evaluation results to wandb as companion runs |
-| `scripts/fetch_assets.py`, `scripts/fetch_assets.sh` (E) | download the models (`SRL-shared/dvd`) and the demo datasets to the paths `configs/tasks.sh` names |
+| `scripts/fetch_assets.py`, `scripts/fetch_assets.sh` (E) | download the models (`chomeed/dvd`) and the demo datasets to the paths `configs/tasks.sh` names |
 | `scripts/make_square_d1_statefix.py` (E) | how the released square_d1 base policy was made from the first published one; `--verify` checks an installed one (the model repository holds the fixed policy, so no run needs this) |
 | `scripts/build_pixel_cache.sh` (E) | build a task's demo pixel cache |
 | `scripts/robometer_teacher.sh` (E) | `start`, `check` or `show` the RoboMeter teacher of a task |

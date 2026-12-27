@@ -4,7 +4,7 @@
     bash scripts/fetch_assets.sh [--task TASK ...] [--tier eval|train|offline] [--with GROUPS] [--dry-run | --check [--sha256]]
     python scripts/fetch_assets.py ...        # the same, after `source scripts/env.sh` and with HF_HUB_OFFLINE unset
 
-The models of the paper are in ONE public repository, https://huggingface.co/SRL-shared/dvd, with one folder per task
+The models of the paper are in ONE public repository, https://huggingface.co/chomeed/dvd, with one folder per task
 (mimicgen/<task>/ and maniskill3/lift_peg_upright/, each holding base_policy/, dino_wm/, value_model/, robometer/ and
 refined_policies/). This script puts each part where the code looks for it; README.md ("Models and data") has the table.
 
@@ -32,7 +32,7 @@ What a tier holds (each tier includes the one before it; sizes for all five task
            names and sizes; --sha256 also hashes every file (LFS files: SHA-256, others: git blob id). Locally built
            items never fail it.
 --mirror DIR   take the files of the model repository from a local copy of it (e.g. made with
-           `hf download SRL-shared/dvd --local-dir DIR`) instead of the Hub; --mirror-mode link [default] | copy
+           `hf download chomeed/dvd --local-dir DIR`) instead of the Hub; --mirror-mode link [default] | copy
 --latest   use each dataset repository's current head instead of the recorded revision
 --namespace    Hugging Face account that hosts the DATASET repositories [HF_NAMESPACE, else the default of scripts/env.sh]
 --no-hub   (--dry-run / --check) do not contact the Hub: recorded sizes, existence of the target only
@@ -66,7 +66,7 @@ REPO = Path(__file__).resolve().parents[1]
 TIERS = ("eval", "train", "offline")
 GROUPS = ("base", "dataset", "base_policy", "dynamics", "value", "robometer", "refined", "rollouts", "scores", "cache")
 OPTIONAL = ("robometer", "refined")                 # never part of a tier: --with
-MODEL_REPO = "SRL-shared/dvd"                       # the paper's models, one folder per task
+MODEL_REPO = "chomeed/dvd"                       # the paper's models, one folder per task
 MODEL_REVISION = ""                                 # "" = the repository's head (not pinned yet)
 RECORDED = "2026-12-24"
 
