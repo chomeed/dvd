@@ -1,0 +1,20 @@
+# Not in the paper: DVD with online RoboMeter distillation. Each run needs the task's RoboMeter server (scripts/robometer_teacher.sh).
+# one run per line: the arguments of scripts/train.sh
+--config configs/extras/dicerl_dvd_distill.sh square_d0 43 600000
+--config configs/extras/dicerl_dvd_distill.sh square_d0 44 600000
+--config configs/extras/dicerl_dvd_distill.sh square_d0 45 600000
+--config configs/extras/dicerl_dvd_distill.sh square_d1 43 600000
+--config configs/extras/dicerl_dvd_distill.sh square_d1 44 600000
+--config configs/extras/dicerl_dvd_distill.sh square_d1 45 600000
+--config configs/extras/dicerl_dvd_distill.sh threading_d0 43 600000
+--config configs/extras/dicerl_dvd_distill.sh threading_d0 44 600000
+--config configs/extras/dicerl_dvd_distill.sh threading_d0 45 600000
+--config configs/extras/dicerl_dvd_distill.sh hammer_cleanup_d1 43 600000
+--config configs/extras/dicerl_dvd_distill.sh hammer_cleanup_d1 44 600000
+--config configs/extras/dicerl_dvd_distill.sh hammer_cleanup_d1 45 600000
+--config configs/extras/dsrl_dvd_distill.sh square_d0 43 600000
+--config configs/extras/dsrl_dvd_distill.sh square_d0 44 600000
+--config configs/extras/dsrl_dvd_distill.sh square_d0 45 600000
+--config configs/extras/dsrl_dvd_distill.sh hammer_cleanup_d1 43 600000
+--config configs/extras/dsrl_dvd_distill.sh hammer_cleanup_d1 44 600000
+--config configs/extras/dsrl_dvd_distill.sh hammer_cleanup_d1 45 600000

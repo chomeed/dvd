@@ -30,3 +30,4 @@ nohup.out
 *.egg-info/
 envs/maniskill3/env.sh
 envs/maniskill3/nvidia_icd.json
+!configs/runs/

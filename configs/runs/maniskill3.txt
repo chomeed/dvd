@@ -1,0 +1,14 @@
+# The paper's ManiSkill3 LiftPegUpright runs: 2 methods x 2 evaluators x seeds 43, 44, 45 at 600k steps (12 runs).
+# one run per line: the arguments of scripts/train.sh (METHOD EVALUATOR TASK SEED STEPS), read by scripts/train_all.sh
+dicerl dvd lift_peg 43 600000
+dicerl dvd lift_peg 44 600000
+dicerl dvd lift_peg 45 600000
+dicerl q   lift_peg 43 600000
+dicerl q   lift_peg 44 600000
+dicerl q   lift_peg 45 600000
+dsrl   dvd lift_peg 43 600000
+dsrl   dvd lift_peg 44 600000
+dsrl   dvd lift_peg 45 600000
+dsrl   q   lift_peg 43 600000
+dsrl   q   lift_peg 44 600000
+dsrl   q   lift_peg 45 600000
