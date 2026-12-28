@@ -24,7 +24,7 @@
 #                    first CUDA device (robosuite refuses an EGL device that is not a visible CUDA device)
 #   HF_OFFLINE       1 = HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1, as in every reference run; needs the base models
 #                    (environment.md) in the Hugging Face cache already                                           [unset]
-#   HF_NAMESPACE     Hugging Face account that hosts the DATASET repositories (the models are in chomeed/dvd); read by scripts/fetch_assets.py
+#   HF_NAMESPACE     Hugging Face account that hosts the task repositories (<account>/mimicgen_square_d0, ...); read by scripts/fetch_assets.py
 #                    and robometer/finetune/train_lora.sh (environment.md, section 5)                        [chomeed]
 #   WANDB_PROJECT    [dvd]        WANDB_MODE   [offline]   (the reference campaign logged online to post_iclr2027)
 # Fixed here (the code reads them at import; a different value silently changes shapes or rendering)
