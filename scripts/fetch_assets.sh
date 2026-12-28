@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Download the released models (https://huggingface.co/chomeed/dvd) and the demonstration datasets to the paths
-# configs/tasks.sh expects:
+# Download the released models and the demonstration datasets (one Hugging Face repository per task,
+# https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223) to the paths configs/tasks.sh expects:
 #
 #   bash scripts/fetch_assets.sh [--task TASK ...] [--tier eval|train|offline] [--with refined,robometer] [--dry-run | --check]
 #

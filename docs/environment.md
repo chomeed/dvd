@@ -14,7 +14,7 @@
 > | `scripts/run_campaign.sh`, `configs/campaign/*.txt` | `scripts/train_all.sh`, `configs/runs/*.txt` (the paper's runs; all seeds at 600k) |
 > | `scripts/eval_loop.sh`, `scripts/eval_dsrl.sh` | `scripts/eval_all.sh`; `scripts/eval.sh CHECKPOINT` for one DICE-RL or DSRL checkpoint, `scripts/eval.sh --base-policy TASK` |
 > | run names `dicerl-dvd_<task>_dpinitvtd_tdonly_600k_s43`, `dsrl-na-dvd1.0_<task>_..._s43` | `<method>_<evaluator>_<task>_600k_s<seed>`; the old names are those of the reference runs and of the golden files |
-> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: every model comes from the public repository `chomeed/dvd`, including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. Only the demo datasets and the offline tier still come from `$HF_NAMESPACE` |
+> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: everything of a task comes from that task's public repository under `$HF_NAMESPACE` (`mimicgen_square_d0`, `mimicgen_square_d1`, `mimicgen_threading_d0`, `mimicgen_hammer_cleanup_d1`, `maniskill3_lift_peg_upright`; folders `demos/`, `base_policy/`, `rollouts/`, `dynamics/`, `value/`, `robometer/`, `refined_policies/`), including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. No login is needed |
 > | four tasks | five: `lift_peg` (ManiSkill3 LiftPegUpright) is a task of `src/online_rl_mimicgen/maniskill.py`; `dev/reference/maniskill3/` holds what the reference runs used |
 > | "campaign", "cell", "arm", "prior", "world model", "V", "Q" | the paper's runs; method x evaluator x task; evaluator or variant; base policy; dynamics model; value model; Direct-Q |
 > | `envs/robotwin/` | `dev/reference/robotwin_setup/` (RoboTwin is not part of the paper) |
@@ -249,7 +249,6 @@ repositories are under `$HF_NAMESPACE` (default `chomeed`, the account that host
 ### Getting them
 
 ```bash
-hf auth login                                                  # once; several repositories are private (below)
 bash scripts/fetch_assets.sh --tier eval --dry-run             # what would be fetched: repository, folder, revision, target, size
 bash scripts/fetch_assets.sh --tier train [--task square_d0]   # download; already complete items are skipped
 bash scripts/build_pixel_cache.sh square_d0                    # per task, 46-86 GB, CPU only
@@ -266,20 +265,13 @@ before, and puts every repository or folder at exactly the path of the table, re
 | `train` | running RL cells | 41 GB more: the whole demo datasets (3.6 GB) and the four online teacher LoRAs (9.4 GB each, TD + distill cells only; `--skip teacher` leaves them out) |
 | `regenerate` | refitting world models and V, retraining the priors | 11 GB more: the prior-rollout datasets, the score tables, the offline square_d1 seg LoRA. Retraining a prior downloads nothing more than the `train` tier's demo dataset and the `eval` tier's CLIP; its 9-D training set is listed as a local build |
 
-Each repository is fetched at the revision recorded on 2026-10-12 (`--latest` takes its head); the files installed
-on the reference machine are those revisions, checked by SHA-256 for every dataset, prior, world model, V
-directory and score table, and for the adapters and heads of the LoRAs. `--check [--sha256]` repeats that
-comparison on any machine.
+Each task repository is fetched at its head. Its files are copies of the revisions recorded on 2026-10-12, the
+ones installed on the reference machine (every copy was compared with its source by SHA-256 on 2026-12-28).
+`--check [--sha256]` compares what is installed with the Hub on any machine.
 
-**Login.** Private on the Hub (checked 2026-11-07): the square_d1, threading_d0 and hammer_cleanup_d1 priors, all four
-`*_dinowm_ph` world-model repositories, all four `v_dino_robometer_pred_progress_*` repositories, the two square_d1
-LoRAs, three of the four demo datasets (square_d0, square_d1, threading_d0) and four of the eight rollout datasets
-(square_d1 failure, threading_d0 success and failure, hammer_cleanup_d1 failure). Public: the hammer_cleanup_d1 demo
-dataset, the other four rollout datasets, the square_d0 prior, the other three LoRAs and the two base models.
-`scripts/fetch_assets.py --dry-run` marks every private item. Without a login a private repository answers
-"not found". `hf auth login` (huggingface_hub 1.x; older versions:
-`huggingface-cli login`) stores a token under `HF_HOME`; `HF_TOKEN=<token>` in the environment works as well. The
-account must have read access to `$HF_NAMESPACE`. The RoboMeter environment (section 4) reads the same `HF_HOME`.
+**Login.** None is needed: the five task repositories and the two base models are public (2026-12-28). A copy
+under another account (`--namespace`) that is private needs `hf auth login` (huggingface_hub 1.x) or
+`HF_TOKEN=<token>`. The RoboMeter environment (section 4) reads the same `HF_HOME`.
 
 ### Layout
 

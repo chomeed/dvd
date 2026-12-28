@@ -1,6 +1,6 @@
 # DVD: Online Robot Policy Refinement via Dynamics–Value Decomposition
 
-Code for the ICLR 2027 paper. Models: [huggingface.co/chomeed/dvd](https://huggingface.co/chomeed/dvd).
+Code for the ICLR 2027 paper. Models and data: the [DVD collection](https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223) on Hugging Face, one repository per task.
 
 DVD refines a frozen base policy with online RL. In place of a Q-function it uses a **dynamics model** $f$ and a
 **value model** $V$, and the policy ascends $\gamma^{H} V(f(s, \mathbf{a}))$ for an action chunk $\mathbf{a}$ of $H$ actions.
@@ -35,10 +35,10 @@ bash scripts/install.sh && conda activate dvd     # about 10 min
 
 ## ⚡ With the released models
 
-**Download** the base policy, `f`, `V`, the demonstrations and the paper's refined policies:
+**Download** the base policy, `f`, `V`, the demonstrations and the paper's refined policies. They come from the task's
+repository, here [chomeed/mimicgen_square_d0](https://huggingface.co/chomeed/mimicgen_square_d0):
 
 ```bash
-hf auth login                                                   # some demo datasets are still private
 bash scripts/fetch_assets.sh --task square_d0 --with refined    # 5 GB
 bash scripts/build_pixel_cache.sh square_d0                     # decoded demo frames: 46 GB, about 11 min, CPU only
 ```

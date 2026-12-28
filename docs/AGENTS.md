@@ -17,7 +17,7 @@ everything is, how to reproduce the results on another machine, and which traps 
 > | `scripts/run_campaign.sh`, `configs/campaign/*.txt` | `scripts/train_all.sh`, `configs/runs/*.txt` (the paper's runs; all seeds at 600k) |
 > | `scripts/eval_loop.sh`, `scripts/eval_dsrl.sh` | `scripts/eval_all.sh`; `scripts/eval.sh CHECKPOINT` for one DICE-RL or DSRL checkpoint, `scripts/eval.sh --base-policy TASK` |
 > | run names `dicerl-dvd_<task>_dpinitvtd_tdonly_600k_s43`, `dsrl-na-dvd1.0_<task>_..._s43` | `<method>_<evaluator>_<task>_600k_s<seed>`; the old names are those of the reference runs and of the golden files |
-> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: every model comes from the public repository `chomeed/dvd`, including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. Only the demo datasets and the offline tier still come from `$HF_NAMESPACE` |
+> | `scripts/fetch_assets.sh --tier eval\|train\|regenerate`, the per-asset repositories under `$HF_NAMESPACE`, "unpublished" assets | `scripts/fetch_assets.sh [--tier eval\|train\|offline] [--with refined,robometer]`: everything of a task comes from that task's public repository under `$HF_NAMESPACE` (`mimicgen_square_d0`, `mimicgen_square_d1`, `mimicgen_threading_d0`, `mimicgen_hammer_cleanup_d1`, `maniskill3_lift_peg_upright`; folders `demos/`, `base_policy/`, `rollouts/`, `dynamics/`, `value/`, `robometer/`, `refined_policies/`), including the Monte Carlo value models and the refined policies of the paper; the square_d1 base policy is published already fixed. No login is needed |
 > | four tasks | five: `lift_peg` (ManiSkill3 LiftPegUpright) is a task of `src/online_rl_mimicgen/maniskill.py`; `dev/reference/maniskill3/` holds what the reference runs used |
 > | "campaign", "cell", "arm", "prior", "world model", "V", "Q" | the paper's runs; method x evaluator x task; evaluator or variant; base policy; dynamics model; value model; Direct-Q |
 > | `envs/robotwin/` | `dev/reference/robotwin_setup/` (RoboTwin is not part of the paper) |
@@ -285,7 +285,7 @@ variables; the entry points under `src/` document theirs through `--help`.
 | `scripts/setup_third_party.sh` (E) | clone the four source checkouts at their pinned commits |
 | `scripts/results_table.py` (E) | final success per method, evaluator, task and seed (the metric of the paper's Table 6), next to the paper's numbers |
 | `scripts/wandb_eval_mirror.py` (E) | copy DICE-RL evaluation results to wandb as companion runs |
-| `scripts/fetch_assets.py`, `scripts/fetch_assets.sh` (E) | download the models (`chomeed/dvd`) and the demo datasets to the paths `configs/tasks.sh` names |
+| `scripts/fetch_assets.py`, `scripts/fetch_assets.sh` (E) | download the models and the demo datasets (one repository per task under `$HF_NAMESPACE`) to the paths `configs/tasks.sh` names |
 | `scripts/make_square_d1_statefix.py` (E) | how the released square_d1 base policy was made from the first published one; `--verify` checks an installed one (the model repository holds the fixed policy, so no run needs this) |
 | `scripts/build_pixel_cache.sh` (E) | build a task's demo pixel cache |
 | `scripts/robometer_teacher.sh` (E) | `start`, `check` or `show` the RoboMeter teacher of a task |
@@ -400,11 +400,10 @@ cp pretrain/robometer/env/uv.lock third_party/robometer/uv.lock                 
 ### 5.2 Assets
 
 All inputs are on the Hugging Face Hub under one account, `$HF_NAMESPACE` (default `chomeed`, set in
-`scripts/env.sh`). `scripts/fetch_assets.py` maps every repository, folder and file to the path `configs/tasks.sh`
-expects, renames where needed, and pins each repository to the revision recorded on 2026-10-12.
+`scripts/env.sh`), one public repository per task. `scripts/fetch_assets.py` maps every folder and file of them to
+the path `configs/tasks.sh` expects and renames where needed.
 
 ```bash
-hf auth login                                                        # [not executed] several repositories are private
 bash scripts/fetch_assets.sh --tier eval --dry-run                   # [run] lists every item, its target and size; downloads nothing
 bash scripts/fetch_assets.sh --tier train --task square_d0           # [dry] download what RL on one task needs
 bash scripts/fetch_assets.sh --tier train --check                    # [run] compare what is installed with the Hub (names, sizes)
@@ -418,9 +417,7 @@ bash scripts/fetch_assets.sh --tier train --check                    # [run] com
 
 The sizes are the output of the dry run. `--task`, `--only` and `--skip` narrow a download, `--check --sha256` also
 hashes every file, and `--help` is the full description. A download that was interrupted continues on the next call.
-`docs/environment.md` section 5 has the complete layout table, and says which repositories are private (three
-of the four priors, all world models, all V directories, the two square_d1 LoRAs, three demo datasets and four rollout
-datasets): without a login that can read them, the Hub answers "not found".
+`docs/environment.md` section 5 has the complete layout table. Every repository is public: no login is needed.
 
 **Not published (as of 2026-10-12), and what each blocks:**
 
@@ -1079,7 +1076,7 @@ None of the gates executes a training step (section 6).
 3. Publish the reference runs: at least `config.json`, the evaluation results and the last checkpoint of each run
    (28 GB for the whole campaign, `docs/environment.md` section 1). Without them step 4 of the verification ladder is
    impossible and the reference numbers exist only as a table.
-4. Give whoever reproduces the work read access to the private repositories of `$HF_NAMESPACE`.
+4. (Done 2026-12-28: every repository the code reads is public.)
 5. Regenerate `dev/reference/results_2026-10-12.md` with `scripts/results_table.py` once the DICE-RL runs have finished.
 6. Optional: publish the four 9-D training sets of the priors (`mimicgen_<task>_224x224_robotstate9`), which would
    turn `STAGE=data` into a download, and archive the LeRobot 0.6.0 fork that trained three of the priors, if a copy

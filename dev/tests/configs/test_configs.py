@@ -580,7 +580,7 @@ def test_env_sh_keeps_its_own_checkout():
 
 def test_fetch_table_matches_configs():
     """scripts/fetch_assets.py targets exactly the paths configs/tasks.sh and the golden configs name, for the five
-    tasks, and takes every model from the one model repository. No network: only the table is read."""
+    tasks, and takes everything of a task from that task's repository. No network: only the table is read."""
     import re
     import fetch_assets
     box = Sandbox()
@@ -589,14 +589,17 @@ def test_fetch_table_matches_configs():
         items = fetch_assets.table()
         by_target = {}
         for item in items:
-            assert item.kind in ("repo", "folder", "file", "hf-cache", "build"), item
+            assert item.kind in ("folder", "file", "hf-cache", "build"), item
             assert item.group in fetch_assets.GROUPS and set(item.tiers) <= set(fetch_assets.TIERS), item
             assert bool(item.tiers) != (item.group in fetch_assets.OPTIONAL), f"{item.what}: optional groups have no tier"
             assert ".." not in Path(item.target).parts and not item.target.startswith("/"), item
-            if item.kind != "build" and item.repo != fetch_assets.MODEL_REPO:
+            if item.kind == "hf-cache":
                 assert re.fullmatch(r"[0-9a-f]{40}", item.revision), f"{item.what}: no recorded revision"
-            if item.group in ("base_policy", "value", "robometer", "refined") or (item.group == "dynamics" and "eval" in item.tiers):
-                assert item.repo == fetch_assets.MODEL_REPO and item.folder.startswith(fetch_assets.TASKS[item.task]["hub"] + "/"), item
+            elif item.kind != "build":
+                top = {"dataset": "demos", "base_policy": "base_policy", "dynamics": "dynamics", "value": "value",
+                       "robometer": "robometer", "refined": "refined_policies", "rollouts": "rollouts", "scores": "value"}
+                assert item.repo == fetch_assets.TASKS[item.task]["repo"], f"{item.what}: not from the task's repository"
+                assert item.folder.split("/")[0] == top[item.group], item
             if item.root != "HF_CACHE" and item.target:
                 by_target.setdefault(str(box.roots[item.root] / item.target), []).append(item)
         assert set(fetch_assets.TASKS) == {*TASKS, *MANISKILL_TASKS}
@@ -605,12 +608,12 @@ def test_fetch_table_matches_configs():
             t = fetch_assets.TASKS[task]
             expect = {f"{table['PRIOR_DIR']}/checkpoints/{t['step']}/pretrained_model": ("folder",),
                       table["WM_CONT"]: ("file",), table["V_PV4"]: ("folder",), table["V_DSRL"]: ("folder",),
-                      table["V_MC"]: ("folder",), table["DEMO_DATASET"]: ("repo",), table["DEMO_DATASET"] + "/meta": ("folder",),
+                      table["V_MC"]: ("folder",), table["DEMO_DATASET"]: ("folder",), table["DEMO_DATASET"] + "/meta": ("folder",),
                       table["PIXEL_CACHE_FILE"]: ("build",)}
-            if t["wm_base_in_model_repo"]:
-                expect[table["WM_BASE"]] = ("file",)                     # a run loads it: from the model repository
-            elif task in TASKS:
-                expect[str(Path(table["WM_BASE"]).parent)] = ("folder",)   # value-model fits only: the offline tier
+            if task in TASKS:
+                expect[table["WM_BASE"]] = ("file",)      # eval tier where a run loads it, else the offline tier
+                base_tiers = {i.tiers for i in by_target.get(table["WM_BASE"], [])}
+                assert base_tiers == {fetch_assets.TIERS if t["wm_base_in_runs"] else fetch_assets.TIERS[2:]}, (task, base_tiers)
             for target, kinds in expect.items():
                 got = tuple(item.kind for item in by_target.get(target, []))
                 assert got == kinds, f"{task}: {target} is the target of {got or 'no item'}, expected {kinds}"
@@ -637,9 +640,11 @@ def test_fetch_table_matches_configs():
         finally:
             if saved is not None:
                 os.environ["HF_NAMESPACE"] = saved
-        counts = {kind: sum(i.kind == kind for i in items) for kind in ("repo", "folder", "file", "hf-cache", "build")}
+        counts = {kind: sum(i.kind == kind for i in items) for kind in ("folder", "file", "hf-cache", "build")}
+        repos = sorted({fetch_assets.TASKS[task]["repo"] for task in fetch_assets.TASKS})
+        assert len(repos) == len(fetch_assets.TASKS), "one repository per task"
         print(f"    {len(items)} items ({', '.join(f'{n} {k}' for k, n in counts.items())}): every path of configs/tasks.sh is the "
-              f"target of exactly one of them per tier; models from {fetch_assets.MODEL_REPO}")
+              f"target of exactly one of them per tier; one repository per task ({' '.join(repos)})")
     finally:
         box.close()
 
