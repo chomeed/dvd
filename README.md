@@ -36,7 +36,7 @@ bash scripts/install.sh && conda activate dvd     # about 10 min
 ## ⚡ With the released models
 
 **Download** the base policy, `f`, `V`, the demonstrations and the paper's refined policies. They come from the task's
-repository, here [chomeed/mimicgen_square_d0](https://huggingface.co/chomeed/mimicgen_square_d0):
+repository, here [chomeed/dvd_mimicgen_square_d0](https://huggingface.co/chomeed/dvd_mimicgen_square_d0):
 
 ```bash
 bash scripts/fetch_assets.sh --task square_d0 --with refined    # 5 GB

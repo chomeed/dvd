@@ -5,7 +5,7 @@
     python scripts/fetch_assets.py ...        # the same, after `source scripts/env.sh` and with HF_HUB_OFFLINE unset
 
 Everything of a task is in ONE public repository, https://huggingface.co/chomeed/<benchmark>_<task>
-(mimicgen_square_d0, mimicgen_square_d1, mimicgen_threading_d0, mimicgen_hammer_cleanup_d1, maniskill3_lift_peg_upright;
+(dvd_mimicgen_square_d0, dvd_mimicgen_square_d1, dvd_mimicgen_threading_d0, dvd_mimicgen_hammer_cleanup_d1, dvd_maniskill3_lift_peg_upright;
 the collection: https://huggingface.co/collections/chomeed/dvd-6acf4093c7708d288bf0c223). Each holds
     demos/  base_policy/  rollouts/  dynamics/  value/  robometer/  refined_policies/
 This script puts each part where the code looks for it.
@@ -34,7 +34,7 @@ What a tier holds (each tier includes the one before it; sizes for all five task
            names and sizes; --sha256 also hashes every file (LFS files: SHA-256, others: git blob id). Locally built
            items never fail it.
 --mirror DIR   take the files of the task repositories from local copies of them, DIR/<repository name>/ (e.g. made
-           with `hf download chomeed/mimicgen_square_d0 --local-dir DIR/mimicgen_square_d0`) instead of the Hub;
+           with `hf download chomeed/dvd_mimicgen_square_d0 --local-dir DIR/dvd_mimicgen_square_d0`) instead of the Hub;
            --mirror-mode link [default] | copy
 --namespace    Hugging Face account that hosts the task repositories [HF_NAMESPACE, else the default of scripts/env.sh]
 --no-hub   (--dry-run / --check) do not contact the Hub: recorded sizes, existence of the target only
@@ -76,28 +76,28 @@ RECORDED = "2026-12-28"
 # is a copy of: the one the base policy was trained on. Sizes are those recorded on RECORDED.
 TASKS = {
     "square_d0": dict(
-        sim="mimicgen", repo="mimicgen_square_d0", hub="mimicgen/square_d0", demo="mimicgen_square_d0_224x224",
+        sim="mimicgen", repo="dvd_mimicgen_square_d0", hub="mimicgen/square_d0", demo="mimicgen_square_d0_224x224",
         prior="square_d0_40k_rs9", step="040000", prior_mb=999.7, wm="150k", wm_base_in_runs=False, seg=False,
         demo_rev="7214ccb9aabdc0bb8c1d3fc7e7907c6c2c4e6f5d",
         demo_mb=714.1, meta_mb=9.8, rollouts="mimicgen_square_d0_224x224_mtdit_flow_40k", success_mb=67.2, failure_mb=165.0,
         robometer={"failure_cut": "robometer-4b-lora-square-d0-seg"},
         refined=("dicerl_dvd", "dicerl_q", "dsrl_dvd", "dsrl_q"), refined_seeds=(43, 44, 45), pixel_gb=46.2, frames_gb=16.9),
     "square_d1": dict(
-        sim="mimicgen", repo="mimicgen_square_d1", hub="mimicgen/square_d1", demo="mimicgen_square_d1_224x224",
+        sim="mimicgen", repo="dvd_mimicgen_square_d1", hub="mimicgen/square_d1", demo="mimicgen_square_d1_224x224",
         prior="square_d1_45k_statefix", step="045000", prior_mb=996.0, wm="150k", wm_base_in_runs=False, seg=True,
         demo_rev="85ac2ae2a78b1158aef50a9ed5588621244556f6",
         demo_mb=650.9, meta_mb=10.1, rollouts="mimicgen_square_d1_224x224_mtdit_flow_45k", success_mb=79.9, failure_mb=171.6,
         robometer={"full_episodes": "robometer-4b-lora-square-d1", "failure_cut": "robometer-4b-lora-square-d1-seg-c095"},
         refined=("dicerl_dvd", "dicerl_q", "dsrl_dvd", "dsrl_q"), refined_seeds=(43, 44, 45), pixel_gb=45.9, frames_gb=17.6),
     "threading_d0": dict(
-        sim="mimicgen", repo="mimicgen_threading_d0", hub="mimicgen/threading_d0", demo="mimicgen_threading_d0_224x224",
+        sim="mimicgen", repo="dvd_mimicgen_threading_d0", hub="mimicgen/threading_d0", demo="mimicgen_threading_d0_224x224",
         prior="threading_d0_55k_statefix", step="055000", prior_mb=996.0, wm="168k", wm_base_in_runs=False, seg=True,
         demo_rev="f8d4e7697a8685ba6c98806bba6a99b32dc4f044",
         demo_mb=807.0, meta_mb=12.6, rollouts="mimicgen_threading_d0_224x224_mtdit_flow_55k", success_mb=81.9, failure_mb=149.5,
         robometer={"failure_cut": "robometer-4b-lora-threading-d0-seg", "full_episodes": "robometer-4b-lora-threading-d0"},
         refined=("dicerl_dvd", "dicerl_q", "dsrl_dvd", "dsrl_q"), refined_seeds=(43, 44, 45), pixel_gb=67.6, frames_gb=18.8),
     "hammer_cleanup_d1": dict(
-        sim="mimicgen", repo="mimicgen_hammer_cleanup_d1", hub="mimicgen/hammer_cleanup_d1",
+        sim="mimicgen", repo="dvd_mimicgen_hammer_cleanup_d1", hub="mimicgen/hammer_cleanup_d1",
         demo="mimicgen_hammer_cleanup_d1_224x224",
         prior="hammer_cleanup_d1_35k_statefix", step="035000", prior_mb=996.0, wm="217k", wm_base_in_runs=True, seg=False,
         demo_rev="7477bc233b7031f4ebb0022e0fdbc6849510f44d",
@@ -105,7 +105,7 @@ TASKS = {
         failure_mb=243.3, robometer={"failure_cut": "robometer-4b-lora-hammer-cleanup-seg"},
         refined=("dicerl_dvd", "dicerl_q", "dsrl_dvd", "dsrl_q"), refined_seeds=(43, 44, 45), pixel_gb=86.4, frames_gb=24.0),
     "lift_peg": dict(
-        sim="maniskill3", repo="maniskill3_lift_peg_upright", hub="maniskill3/lift_peg_upright",
+        sim="maniskill3", repo="dvd_maniskill3_lift_peg_upright", hub="maniskill3/lift_peg_upright",
         demo="maniskill3_lift_peg_upright_224x224_robotstate9",
         prior="lift_peg_10k", step="010000", prior_mb=999.7, wm="150k", wm_base_in_runs=False, seg=False,
         demo_rev="8785af7e7373b5756e6d5527951539ea08367e88",
